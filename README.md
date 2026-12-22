@@ -13,6 +13,8 @@
 ![Groq](https://img.shields.io/badge/IA-Groq%20(gratis)-F55036)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
 
+**[▶ Probar la demo en vivo](https://datachat-ai-demo.onrender.com)** · sin registro, con una base de datos de ejemplo de una tienda
+
 <img src="docs/screenshots/chat-grafico.png" alt="Chat de DataChat AI respondiendo cuántos clientes hay por ciudad con un gráfico de barras" width="900" />
 
 </div>
@@ -164,7 +166,7 @@ docker build -t datachat-demo .
 docker run -p 8000:8000 -e SECRET_KEY=cambia-esto -e GROQ_API_KEY=gsk_... datachat-demo
 ```
 
-En el plan gratuito el servicio se duerme tras 15 minutos sin visitas, y la primera carga tarda unos 30-60 s en despertar.
+La demo oficial está en **https://datachat-ai-demo.onrender.com**. En el plan gratuito el servicio se duerme tras 15 minutos sin visitas, y la primera carga tarda unos 30-60 s en despertar.
 
 ## Stack y estructura
 
