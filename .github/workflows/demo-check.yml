@@ -1,14 +1,14 @@
-# Comprobación diaria de la demo pública: hace una pregunta real a la IA y
+# Comprobación periódica de la demo pública (cada 5 días): hace una pregunta real a la IA y
 # comprueba que genera y ejecuta el SQL. Si falla (clave de Groq revocada,
 # modelo retirado, límite agotado, demo caída...), el workflow sale en rojo y
 # GitHub avisa por correo.
-# Coste: una pregunta al día (2-3 llamadas a Groq). Los minutos de Actions son
+# Coste: una pregunta cada 5 días (2-3 llamadas a Groq). Los minutos de Actions son
 # gratis en repositorios públicos.
-name: Comprobación diaria de la demo
+name: Comprobación de la demo
 
 on:
   schedule:
-    - cron: "0 7 * * *"   # 07:00 UTC (08:00 en España en invierno, 09:00 en verano)
+    - cron: "0 7 */5 * *"   # días 1, 6, 11, 16, 21, 26 (y 31) de cada mes, 07:00 UTC (08:00/09:00 en España)
   workflow_dispatch:
 
 permissions: {}

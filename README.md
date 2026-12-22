@@ -172,7 +172,7 @@ Todas las opciones están en `backend/.env` (ver [`.env.example`](backend/.env.e
 
 El [`Dockerfile`](Dockerfile) compila Angular y lo sirve desde Django con gunicorn y WhiteNoise, en modo `DEMO_ONLY`. El blueprint [`render.yaml`](render.yaml) lo despliega en el plan gratuito de Render: genera `SECRET_KEY` y solo pide `GROQ_API_KEY` (mejor una clave aparte de la de desarrollo).
 
-Para que la demo siga funcionando si se revoca la clave, añade en Render una segunda clave como `GROQ_FALLBACK_API_KEY`. Además, el workflow [`demo-check.yml`](.github/workflows/demo-check.yml) hace cada día una pregunta real a la demo y, si la IA no responde, sale en rojo y GitHub avisa por correo.
+Para que la demo siga funcionando si se revoca la clave, añade en Render una segunda clave como `GROQ_FALLBACK_API_KEY`. Además, el workflow [`demo-check.yml`](.github/workflows/demo-check.yml) hace cada 5 días una pregunta real a la demo y, si la IA no responde, sale en rojo y GitHub avisa por correo.
 
 ```bash
 docker build -t datachat-demo .
