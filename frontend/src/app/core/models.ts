@@ -83,7 +83,38 @@ export interface ChatMessage {
   chart?: ChartSpec | null;
   error?: string;
   created_at?: string;
+  /** Solo en la demo con fichero subido: preguntas que le quedan. */
+  questions_left?: number | null;
 }
+
+export interface DemoDataset {
+  key: string;
+  name: string;
+  icon: string;
+  description: string;
+}
+
+export interface DemoInfo {
+  key: string;
+  name: string;
+  description: string;
+  suggestions: string[];
+  tables: SchemaTable[];
+  datasets: DemoDataset[];
+  upload: { max_mb: number; questions: number; ttl_minutes: number };
+}
+
+export interface DemoUpload {
+  token: string;
+  name: string;
+  questions_left: number;
+  max_questions: number;
+  expires_in: number;
+  tables: SchemaTable[];
+}
+
+/** Origen de los datos en la demo: una base de ejemplo o el fichero subido. */
+export type DemoSource = { dataset: string } | { upload: string };
 
 export interface Conversation {
   id: number;

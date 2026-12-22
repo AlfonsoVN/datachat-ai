@@ -225,6 +225,8 @@ class DemoHistoryItem(serializers.Serializer):
 
 class DemoAskSerializer(AskSerializer):
     history = DemoHistoryItem(many=True, required=False, default=list)
+    dataset = serializers.CharField(max_length=30, required=False, allow_blank=True, default="")
+    upload = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
 
     def validate_history(self, value):
         return value[-12:]

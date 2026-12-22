@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, catchError, map, of, switchMap } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { ConfigService } from '../core/config.service';
-import { ChatMessage, Connection, Conversation, SchemaTable, apiError } from '../core/models';
+import { ChatMessage, Connection, Conversation, DemoDataset, DemoSource, DemoUpload, SchemaTable, apiError } from '../core/models';
 import { ChatService, ConnectionsService, UiService } from '../core/services';
 import { IconComponent } from '../shared/icon.component';
 import { MarkdownPipe } from '../shared/markdown.pipe';
@@ -13,12 +13,26 @@ import { ResultChartComponent } from '../shared/result-chart.component';
 import { ResultTableComponent } from '../shared/result-table.component';
 
 const DEMO_KEY = 'demo_chat_messages';
+const DEMO_SOURCE_KEY = 'demo_source';
+const DEMO_UPLOAD_KEY = 'demo_upload';
+const UPLOAD = 'upload';
+const DEFAULT_DATASETS: DemoDataset[] = [{ key: 'tienda', name: 'Tienda demo', icon: '🛒', description: '' }];
 const DEMO_SUGGESTIONS = [
   '¿Cuáles son las 5 categorías que más facturan?',
   '¿Cuántos clientes hay por ciudad?',
   'Evolución de las ventas por mes en 2026',
   '¿Qué productos tienen menos de 10 unidades en stock?',
 ];
+export const UPLOAD_ACCEPT = '.csv,.tsv,.txt,.xlsx,.xlsm,.sqlite,.sqlite3,.db';
+
+function readStoredUpload(): DemoUpload | null {
+  try {
+    const u = JSON.parse(sessionStorage.getItem(DEMO_UPLOAD_KEY) ?? 'null');
+    return u?.token ? { ...u, tables: [] } : null;
+  } catch {
+    return null;
+  }
+}
 
 type View = 'table' | 'chart';
 
@@ -47,9 +61,26 @@ export class ChatComponent implements OnInit {
   /** 'demo' o el id de la conexión. */
   current = signal<'demo' | number | null>(null);
   isDemo = computed(() => this.current() === 'demo');
+
+  /** Demo: clave de la base de ejemplo elegida, o 'upload' para el fichero del usuario. */
+  demoSource = signal<string>(sessionStorage.getItem(DEMO_SOURCE_KEY) || 'tienda');
+  datasets = signal<DemoDataset[]>(DEFAULT_DATASETS);
+  demoSuggestions = signal<string[]>(DEMO_SUGGESTIONS);
+  upload = signal<DemoUpload | null>(readStoredUpload());
+  uploadLimits = signal({ max_mb: 5, questions: 3, ttl_minutes: 60 });
+  uploading = signal(false);
+  dragOver = signal(false);
+  readonly uploadAccept = UPLOAD_ACCEPT;
+  isUploadSource = computed(() => this.isDemo() && this.demoSource() === UPLOAD);
+  needsUpload = computed(() => this.isUploadSource() && !this.upload());
+  outOfQuestions = computed(() => this.isUploadSource() && (this.upload()?.questions_left ?? 1) <= 0);
+  selectorValue = computed(() => (this.isDemo() ? `demo:${this.demoSource()}` : String(this.current() ?? '')));
+
   currentName = computed(() => {
     const c = this.current();
-    return c === 'demo' ? 'Tienda demo' : (this.connections().find((x) => x.id === c)?.name ?? '');
+    if (c !== 'demo') return this.connections().find((x) => x.id === c)?.name ?? '';
+    if (this.demoSource() === UPLOAD) return this.upload()?.name ?? 'Tus datos';
+    return this.datasets().find((d) => d.key === this.demoSource())?.name ?? 'Tienda demo';
   });
 
   conversations = signal<Conversation[]>([]);
@@ -70,7 +101,7 @@ export class ChatComponent implements OnInit {
   views = signal<Record<number, View>>({});
 
   suggestions = computed(() => {
-    if (this.isDemo()) return DEMO_SUGGESTIONS;
+    if (this.isDemo() && !this.isUploadSource()) return this.demoSuggestions();
     const t = this.schema().filter((x) => x.kind === 'table');
     const s = ['¿Qué tablas hay y qué información guarda cada una?'];
     if (t[0]) s.push(`Muéstrame 10 registros de ${t[0].name}`);
@@ -118,7 +149,25 @@ export class ChatComponent implements OnInit {
   }
 
   selectConnection(value: string) {
+    if (value.startsWith('demo:')) {
+      this.setDemoSource(value.slice(5));
+      if (this.isDemo()) this.openDemo();
+      else this.router.navigate(['/chat', 'demo']);
+      return;
+    }
     this.router.navigate(['/chat', value]);
+  }
+
+  private setDemoSource(key: string) {
+    this.demoSource.set(key);
+    sessionStorage.setItem(DEMO_SOURCE_KEY, key);
+  }
+
+  /** Historial de la demo en sessionStorage, uno por base de ejemplo o fichero subido. */
+  private demoKey(): string {
+    const src = this.demoSource();
+    if (src === UPLOAD) return `${DEMO_KEY}:upload:${this.upload()?.token ?? ''}`;
+    return src === 'tienda' ? DEMO_KEY : `${DEMO_KEY}:${src}`;
   }
 
   private resetView() {
@@ -133,9 +182,98 @@ export class ChatComponent implements OnInit {
     this.conversations.set([]);
     this.activeId.set(null);
     this.resetView();
-    this.messages.set(JSON.parse(sessionStorage.getItem(DEMO_KEY) ?? '[]'));
-    this.chat.demoInfo().subscribe({ next: (d) => this.schema.set(d.tables), error: () => this.schema.set([]) });
+    this.schema.set([]);
+    const src = this.demoSource();
+    this.messages.set(JSON.parse(sessionStorage.getItem(this.demoKey()) ?? '[]'));
+
+    this.chat.demoInfo(src === UPLOAD ? 'tienda' : src).subscribe({
+      next: (d) => {
+        this.datasets.set(d.datasets);
+        this.uploadLimits.set(d.upload);
+        if (this.demoSource() !== src || src === UPLOAD) return;
+        this.schema.set(d.tables);
+        this.demoSuggestions.set(d.suggestions);
+      },
+      error: (e) => {
+        if (e?.status === 400 && src !== 'tienda') {
+          this.setDemoSource('tienda'); // base de ejemplo que ya no existe
+          this.openDemo();
+        }
+      },
+    });
+
+    const up = this.upload();
+    if (src === UPLOAD && up) {
+      this.chat.demoUploadInfo(up.token).subscribe({
+        next: (u) => {
+          this.setUpload(u);
+          this.schema.set(u.tables);
+        },
+        error: (e) => this.uploadGone(e?.status === 404 ? apiError(e) : null),
+      });
+    }
     this.scrollDown();
+  }
+
+  // --- Demo: fichero del usuario -------------------------------------------
+
+  onFile(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) this.uploadFile(file);
+  }
+
+  onDrop(ev: DragEvent) {
+    ev.preventDefault();
+    this.dragOver.set(false);
+    const file = ev.dataTransfer?.files?.[0];
+    if (file) this.uploadFile(file);
+  }
+
+  uploadFile(file: File) {
+    const max = this.uploadLimits().max_mb;
+    if (file.size > max * 1024 * 1024) {
+      this.ui.error(`El fichero supera el máximo de ${max} MB.`);
+      return;
+    }
+    this.uploading.set(true);
+    this.chat.demoUpload(file).subscribe({
+      next: (u) => {
+        this.uploading.set(false);
+        this.setDemoSource(UPLOAD);
+        this.setUpload(u);
+        this.resetView();
+        this.schema.set(u.tables);
+        this.schemaOpen.set(true);
+        const n = u.tables.length;
+        this.ui.toast(`«${u.name}» importado: ${n} ${n === 1 ? 'tabla' : 'tablas'}.`);
+        this.inputEl()?.nativeElement.focus();
+      },
+      error: (e) => {
+        this.uploading.set(false);
+        this.ui.error(apiError(e, 'No se pudo importar el fichero.'));
+      },
+    });
+  }
+
+  private setUpload(u: DemoUpload) {
+    this.upload.set(u);
+    const { tables, ...meta } = u;
+    sessionStorage.setItem(DEMO_UPLOAD_KEY, JSON.stringify(meta));
+  }
+
+  /** Olvida el fichero actual (caducado o para subir otro). */
+  changeFile(message: string | null = null) {
+    sessionStorage.removeItem(this.demoKey());
+    sessionStorage.removeItem(DEMO_UPLOAD_KEY);
+    this.upload.set(null);
+    this.schema.set([]);
+    this.resetView();
+    if (message) this.ui.error(message);
+  }
+
+  private uploadGone(message: string | null) {
+    this.changeFile(message ?? 'Tu fichero ha caducado. Súbelo de nuevo.');
   }
 
   private openConnection(id: number) {
@@ -178,7 +316,7 @@ export class ChatComponent implements OnInit {
 
   newChat() {
     if (this.isDemo()) {
-      sessionStorage.removeItem(DEMO_KEY);
+      sessionStorage.removeItem(this.demoKey());
       this.resetView();
       return;
     }
@@ -240,7 +378,7 @@ export class ChatComponent implements OnInit {
 
   send() {
     const content = this.draft.trim();
-    if (!content || this.sending() || this.current() === null) return;
+    if (!content || this.sending() || this.current() === null || this.needsUpload() || this.outOfQuestions()) return;
     this.draft = '';
     const el = this.inputEl()?.nativeElement;
     if (el) {
@@ -254,9 +392,25 @@ export class ChatComponent implements OnInit {
     this.scrollDown();
 
     if (this.isDemo()) {
-      this.chat.demoAsk(content, history).subscribe({
-        next: (reply) => this.receive([reply]),
-        error: (e) => this.failed(e),
+      const up = this.upload();
+      const source: DemoSource = this.isUploadSource() && up ? { upload: up.token } : { dataset: this.demoSource() };
+      this.chat.demoAsk(content, history, source).subscribe({
+        next: (reply) => {
+          const current = this.upload();
+          if (typeof reply.questions_left === 'number' && current) this.setUpload({ ...current, questions_left: reply.questions_left });
+          this.receive([reply]);
+        },
+        error: (e) => {
+          const code = e?.error?.code;
+          const current = this.upload();
+          if (code === 'upload_exhausted' && current) this.setUpload({ ...current, questions_left: 0 });
+          if (code === 'upload_gone') {
+            this.sending.set(false);
+            this.uploadGone(apiError(e));
+            return;
+          }
+          this.failed(e);
+        },
       });
       return;
     }
@@ -295,7 +449,7 @@ export class ChatComponent implements OnInit {
     // Gráfico por defecto solo si el resultado es «categoría + valor»; si hay más columnas, la tabla.
     if (last.chart && last.result?.columns.length === 2) this.views.update((v) => ({ ...v, [idx]: 'chart' }));
     if (last.sql && last.sql_status !== 'executed') this.sqlOpen.update((s) => ({ ...s, [idx]: true }));
-    if (this.isDemo()) sessionStorage.setItem(DEMO_KEY, JSON.stringify(this.messages().slice(-40)));
+    if (this.isDemo()) sessionStorage.setItem(this.demoKey(), JSON.stringify(this.messages().slice(-40)));
     this.scrollDown();
   }
 

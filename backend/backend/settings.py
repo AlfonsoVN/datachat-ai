@@ -116,6 +116,7 @@ REST_FRAMEWORK = {
         "demo": config("THROTTLE_DEMO", default="20/hour"),
         "auth": config("THROTTLE_AUTH", default="20/hour"),
         "demo_global": config("THROTTLE_DEMO_GLOBAL", default="500/day"),
+        "demo_upload": config("THROTTLE_DEMO_UPLOAD", default="6/hour"),
     },
     # Detrás de un proxy (Render) hay que leer la IP real de X-Forwarded-For.
     "NUM_PROXIES": config("NUM_PROXIES", default=None, cast=lambda v: int(v) if v not in (None, "") else None),
@@ -156,6 +157,13 @@ SQLITE_ALLOWED_DIRS = [
 ]
 
 DEMO_DB_PATH = BASE_DIR / "demo" / "demo.sqlite3"
+
+# Ficheros que se suben a la demo (CSV, Excel o SQLite): se convierten en una BD temporal de solo lectura.
+DEMO_UPLOAD_DIR = BASE_DIR / "demo" / "uploads"
+DEMO_UPLOAD_MAX_MB = config("DEMO_UPLOAD_MAX_MB", default=5, cast=int)
+DEMO_UPLOAD_QUESTIONS = config("DEMO_UPLOAD_QUESTIONS", default=3, cast=int)
+DEMO_UPLOAD_TTL_MINUTES = config("DEMO_UPLOAD_TTL_MINUTES", default=60, cast=int)
+DEMO_UPLOAD_MAX_FILES = config("DEMO_UPLOAD_MAX_FILES", default=40, cast=int)
 
 LOGGING = {
     "version": 1,

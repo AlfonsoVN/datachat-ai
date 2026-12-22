@@ -12,4 +12,5 @@ backend/venv
 backend/db.sqlite3
 backend/staticfiles
 backend/demo/*.sqlite3
+backend/demo/uploads/
 backend/sqlite_databases/*

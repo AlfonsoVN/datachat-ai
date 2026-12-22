@@ -2,13 +2,34 @@
   <aside class="sidebar" [class.open]="sidebarOpen()">
     <label class="selector">
       <span>Base de datos</span>
-      <select [value]="current() ?? ''" (change)="selectConnection($any($event.target).value)">
-        <option value="demo" [selected]="isDemo()">🛒 Tienda demo</option>
-        @for (c of connections(); track c.id) {
-          <option [value]="c.id" [selected]="current() === c.id">{{ c.name }}</option>
+      <select [value]="selectorValue()" (change)="selectConnection($any($event.target).value)">
+        <optgroup label="Bases de ejemplo">
+          @for (d of datasets(); track d.key) {
+            <option [value]="'demo:' + d.key" [selected]="selectorValue() === 'demo:' + d.key">{{ d.icon }} {{ d.name }}</option>
+          }
+        </optgroup>
+        <optgroup label="Tus datos">
+          <option value="demo:upload" [selected]="selectorValue() === 'demo:upload'">📄 Subir un fichero (CSV, Excel, SQLite)</option>
+        </optgroup>
+        @if (connections().length) {
+          <optgroup label="Tus conexiones">
+            @for (c of connections(); track c.id) {
+              <option [value]="c.id" [selected]="current() === c.id">{{ c.name }}</option>
+            }
+          </optgroup>
         }
       </select>
     </label>
+    @if (isUploadSource() && upload(); as u) {
+      <div class="upload-card">
+        <app-icon name="file" [size]="16" />
+        <div class="upload-meta">
+          <strong [title]="u.name">{{ u.name }}</strong>
+          <span>{{ u.questions_left }} de {{ u.max_questions }} preguntas · solo lectura</span>
+        </div>
+        <button class="icon-btn mini" (click)="changeFile()" title="Subir otro fichero"><app-icon name="refresh" [size]="14" /></button>
+      </div>
+    }
     @if (auth.isLoggedIn()) {
       <a class="add-conn" routerLink="/connections/new"><app-icon name="plus" [size]="14" /> Añadir conexión</a>
     }
@@ -57,14 +78,16 @@
       <button class="icon-btn burger" (click)="sidebarOpen.set(!sidebarOpen())" aria-label="Menú"><app-icon name="menu" /></button>
       <app-icon name="database" />
       <strong>{{ currentName() }}</strong>
-      @if (isDemo()) {
+      @if (isUploadSource() && upload(); as u) {
+        <span class="badge-dark" [class.out]="u.questions_left <= 0">{{ u.questions_left }}/{{ u.max_questions }} preguntas · solo lectura</span>
+      } @else if (isDemo()) {
         <span class="badge-dark">Demo · solo lectura</span>
       }
     </header>
 
     @if (config.demoOnly()) {
       <div class="demo-notice">
-        Demo pública de solo lectura sobre una tienda de ejemplo.
+        Demo pública de solo lectura: elige una base de ejemplo o sube tu propio fichero.
         <a class="btn-link" [href]="config.repoUrl()" target="_blank" rel="noopener">Instala el proyecto</a> para conectar tus propias bases de datos.
       </div>
     } @else if (isDemo() && !auth.isLoggedIn()) {
@@ -78,6 +101,29 @@
       <div class="messages">
         @if (loadingMessages()) {
           <div class="center"><div class="spinner"></div></div>
+        } @else if (needsUpload()) {
+          <div class="welcome">
+            <div class="logo"><app-icon name="upload" [size]="30" /></div>
+            <h2>Prueba con tus propios datos</h2>
+            <p>Sube un CSV, un Excel o una base SQLite y pregúntale lo que quieras en español. Tienes {{ uploadLimits().questions }} preguntas por fichero.</p>
+            <label class="dropzone" [class.over]="dragOver()" [class.busy]="uploading()"
+                   (dragover)="$event.preventDefault(); dragOver.set(true)" (dragleave)="dragOver.set(false)" (drop)="onDrop($event)">
+              <input type="file" [accept]="uploadAccept" (change)="onFile($any($event.target))" [disabled]="uploading()" />
+              @if (uploading()) {
+                <div class="spinner"></div>
+                <strong>Importando tus datos…</strong>
+              } @else {
+                <app-icon name="file" [size]="26" />
+                <strong>Arrastra tu fichero aquí o <span class="pick">elígelo</span></strong>
+                <small>CSV, Excel (.xlsx) o SQLite · máximo {{ uploadLimits().max_mb }} MB · cada hoja de Excel es una tabla</small>
+              }
+            </label>
+            <p class="privacy">
+              <app-icon name="lock" [size]="14" />
+              <span>Tu fichero se convierte en una base temporal de <strong>solo lectura</strong> y se borra en {{ uploadLimits().ttl_minutes }} minutos.
+              Para responderte, la estructura, algunos valores y los resultados se envían a la IA (Groq): no subas datos personales ni confidenciales.</span>
+            </p>
+          </div>
         } @else if (!messages().length) {
           <div class="welcome">
             <div class="logo"><app-icon name="sparkles" [size]="30" /></div>
@@ -176,9 +222,19 @@
       </div>
     </div>
 
+    @if (outOfQuestions()) {
+      <div class="limit-notice">
+        <span>Has usado las {{ upload()?.max_questions }} preguntas de «{{ upload()?.name }}».</span>
+        <button class="btn-link" (click)="changeFile()">Subir otro fichero</button>
+        <span class="muted">o</span>
+        <a class="btn-link" [href]="config.repoUrl()" target="_blank" rel="noopener">instala el proyecto</a>
+        <span class="muted">para usarlo sin límites.</span>
+      </div>
+    }
     <form class="composer" (ngSubmit)="send()">
-      <textarea #input name="draft" [(ngModel)]="draft" rows="1" placeholder="Pregunta algo sobre tus datos…  (Mayús+Intro para salto de línea)"
-                (keydown)="onKeydown($event)" (input)="autosize(input)" [disabled]="current() === null"></textarea>
+      <textarea #input name="draft" [(ngModel)]="draft" rows="1"
+                [placeholder]="needsUpload() ? 'Sube un fichero para empezar…' : outOfQuestions() ? 'No te quedan preguntas con este fichero' : 'Pregunta algo sobre tus datos…  (Mayús+Intro para salto de línea)'"
+                (keydown)="onKeydown($event)" (input)="autosize(input)" [disabled]="current() === null || needsUpload() || outOfQuestions()"></textarea>
       <button class="send" type="submit" [disabled]="!draft.trim() || sending()" aria-label="Enviar"><app-icon name="send" /></button>
     </form>
   </main>

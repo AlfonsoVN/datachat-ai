@@ -10,7 +10,7 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from . import external_db
+from . import external_db, uploads
 from .external_db import DbTarget, ExternalDbError
 from .models import ChatMessage, Connection, QueryLog
 from .sql_guard import SqlValidationError, classify
@@ -189,6 +189,99 @@ class ApiTests(TestCase):
     def _count(self):
         with closing(sqlite3.connect(self.db_path)) as db:
             return db.execute("SELECT COUNT(*) FROM clientes").fetchone()[0]
+
+
+def _upload(client, name, data):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    return client.post("/api/demo/upload/", {"file": SimpleUploadedFile(name, data)}, format="multipart")
+
+
+@override_settings(DEMO_UPLOAD_DIR=TMP / "uploads", DEMO_DB_PATH=TMP / "demo" / "demo.sqlite3",
+                   AI_SUMMARIZE_RESULTS=False, DEMO_UPLOAD_QUESTIONS=2)
+class DemoUploadTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+
+    def test_csv_types_and_spanish_formats(self):
+        csv_data = "Nombre;Fecha alta;Importe (€);Unidades\nAna;03/01/2026;1.234,50;3\nLuis;15/02/2026;12,5;\n".encode("cp1252")
+        r = _upload(self.client, "Ventas Enero.csv", csv_data)
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data["questions_left"], 2)
+        [table] = r.data["tables"]
+        self.assertEqual(table["name"], "ventas_enero")
+        cols = {c["name"]: c["type"] for c in table["columns"]}
+        self.assertEqual(cols, {"nombre": "TEXT", "fecha_alta": "DATE", "importe": "REAL", "unidades": "INTEGER"})
+        meta = uploads.get(r.data["token"])
+        res = external_db.run_query(uploads.target(r.data["token"], meta), "SELECT SUM(importe), MIN(fecha_alta) FROM ventas_enero", "read")
+        self.assertEqual(res["rows"][0], [1247.0, "2026-01-03"])
+
+    def test_xlsx_each_sheet_is_a_table(self):
+        import io as _io
+        import openpyxl
+        wb = openpyxl.Workbook()
+        wb.active.title = "Clientes"
+        wb.active.append(["id", "ciudad"])
+        wb.active.append([1, "Madrid"])
+        ws = wb.create_sheet("Vacía")
+        ws.append(["solo cabecera"])
+        buf = _io.BytesIO()
+        wb.save(buf)
+        r = _upload(self.client, "libro.xlsx", buf.getvalue())
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual([t["name"] for t in r.data["tables"]], ["clientes"])
+
+    def test_sqlite_is_rebuilt_without_views_or_triggers(self):
+        src = TMP / "subida.sqlite3"
+        src.unlink(missing_ok=True)
+        with closing(sqlite3.connect(src)) as db:
+            db.executescript("CREATE TABLE a (id INTEGER PRIMARY KEY, x TEXT);"
+                             "CREATE TABLE b (id INTEGER PRIMARY KEY, a_id INTEGER REFERENCES a(id));"
+                             "INSERT INTO a VALUES (1, 'uno'); INSERT INTO b VALUES (1, 1);"
+                             "CREATE VIEW v AS SELECT * FROM a;"
+                             "CREATE TRIGGER t AFTER INSERT ON a BEGIN DELETE FROM b; END;")
+            db.commit()
+        r = _upload(self.client, "mia.db", src.read_bytes())
+        self.assertEqual(r.status_code, 201, r.data)
+        tables = {t["name"]: t for t in r.data["tables"]}
+        self.assertEqual(set(tables), {"a", "b"})
+        self.assertEqual(tables["b"]["foreign_keys"][0]["ref_table"], "a")
+        with closing(sqlite3.connect(uploads.get(r.data["token"])["path"])) as db:
+            self.assertEqual(db.execute("SELECT type, name FROM sqlite_master WHERE type IN ('view','trigger')").fetchall(), [])
+
+    def test_rejects_bad_files(self):
+        self.assertEqual(_upload(self.client, "x.pdf", b"%PDF-1.4").status_code, 400)
+        self.assertEqual(_upload(self.client, "x.csv", b"").status_code, 400)
+        self.assertEqual(_upload(self.client, "x.db", b"SQLite format 3\x00basura").status_code, 400)
+        with override_settings(DEMO_UPLOAD_MAX_MB=0):
+            self.assertEqual(_upload(self.client, "x.csv", b"a,b\n1,2\n").status_code, 413)
+
+    @mock.patch("api.llm.complete_json")
+    def test_question_limit_and_read_only(self, llm):
+        token = _upload(self.client, "d.csv", b"ciudad,n\nMadrid,2\nSevilla,1\n").data["token"]
+        llm.return_value = {"answer": "Total", "sql": "SELECT SUM(n) AS total FROM d"}
+        r = self.client.post("/api/demo/ask/", {"content": "total", "upload": token}, format="json")
+        self.assertEqual((r.status_code, r.data["questions_left"], r.data["result"]["rows"]), (200, 1, [[3]]))
+        llm.return_value = {"answer": "Borro", "sql": "DELETE FROM d"}
+        r = self.client.post("/api/demo/ask/", {"content": "borra", "upload": token}, format="json")
+        self.assertEqual((r.data["sql_status"], r.data["questions_left"]), ("blocked", 0))
+        r = self.client.post("/api/demo/ask/", {"content": "otra", "upload": token}, format="json")
+        self.assertEqual((r.status_code, r.data["code"]), (403, "upload_exhausted"))
+        self.assertEqual(self.client.get(f"/api/demo/upload/{token}/").data["questions_left"], 0)
+
+        r = self.client.post("/api/demo/ask/", {"content": "x", "upload": "token-que-no-existe-123456"}, format="json")
+        self.assertEqual((r.status_code, r.data["code"]), (404, "upload_gone"))
+
+    @mock.patch("api.llm.complete_json")
+    def test_datasets(self, llm):
+        r = self.client.get("/api/demo/", {"dataset": "colegio"})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("notas", {t["name"] for t in r.data["tables"]})
+        self.assertEqual({d["key"] for d in r.data["datasets"]}, {"tienda", "colegio", "clinica"})
+        self.assertEqual(self.client.get("/api/demo/", {"dataset": "nope"}).status_code, 400)
+        llm.return_value = {"answer": "x", "sql": "SELECT COUNT(*) AS n FROM citas"}
+        r = self.client.post("/api/demo/ask/", {"content": "citas", "dataset": "clinica"}, format="json")
+        self.assertEqual(r.data["result"]["rows"], [[900]])
 
 
 def tearDownModule():

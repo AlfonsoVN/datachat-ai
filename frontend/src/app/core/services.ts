@@ -12,6 +12,9 @@ import {
   Connection,
   ConnectionInput,
   Conversation,
+  DemoInfo,
+  DemoSource,
+  DemoUpload,
   QueryLog,
   SchemaTable,
 } from './models';
@@ -137,12 +140,20 @@ export class ChatService {
   cancel(messageId: number) {
     return this.http.post<ChatMessage>(`${API}/messages/${messageId}/cancel/`, {});
   }
-  demoInfo() {
-    return this.http.get<{ name: string; description: string; tables: SchemaTable[] }>(`${API}/demo/`);
+  demoInfo(dataset = 'tienda') {
+    return this.http.get<DemoInfo>(`${API}/demo/`, { params: { dataset } });
   }
-  demoAsk(content: string, history: ChatMessage[]) {
+  demoUpload(file: File) {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    return this.http.post<DemoUpload>(`${API}/demo/upload/`, body);
+  }
+  demoUploadInfo(token: string) {
+    return this.http.get<DemoUpload>(`${API}/demo/upload/${encodeURIComponent(token)}/`);
+  }
+  demoAsk(content: string, history: ChatMessage[], source: DemoSource) {
     const h = history.map((m) => ({ role: m.role, content: m.content, sql: m.sql ?? '', sql_status: m.sql_status ?? '' }));
-    return this.http.post<ChatMessage>(`${API}/demo/ask/`, { content, history: h });
+    return this.http.post<ChatMessage>(`${API}/demo/ask/`, { content, history: h, ...source });
   }
 }
 

@@ -10,6 +10,8 @@ public = [
     path("health/", views.health, name="health"),
     path("demo/", views.demo_info, name="demo_info"),
     path("demo/ask/", views.demo_ask, name="demo_ask"),
+    path("demo/upload/", views.demo_upload, name="demo_upload"),
+    path("demo/upload/<str:token>/", views.demo_upload_info, name="demo_upload_info"),
 ]
 
 router = DefaultRouter()

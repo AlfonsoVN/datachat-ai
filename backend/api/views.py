@@ -18,7 +18,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from . import assistant, demo, external_db
+from . import assistant, demo, external_db, uploads
 from .external_db import DbTarget, ExternalDbError
 from .models import ChatMessage, Connection, Conversation, QueryLog
 from .serializers import (
@@ -229,11 +229,68 @@ def cancel_message_sql(request, pk):
 # --- Demo (sin registro) -----------------------------------------------------
 
 
+def _dataset_key(value) -> str:
+    key = value or demo.DEFAULT_DATASET
+    if key not in demo.DATASETS:
+        raise ValidationError({"dataset": "Base de datos de demostración desconocida."})
+    return key
+
+
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def demo_info(request):
-    target = demo.demo_target()
-    return Response({"name": demo.DEMO_NAME, "description": demo.DEMO_INFO, "tables": external_db.get_schema(target)})
+    key = _dataset_key(request.query_params.get("dataset"))
+    d = demo.DATASETS[key]
+    return Response({
+        "key": key, "name": d.name, "description": d.description, "suggestions": d.suggestions,
+        "tables": external_db.get_schema(demo.demo_target(key)),
+        "datasets": [{"key": x.key, "name": x.name, "icon": x.icon, "description": x.description} for x in demo.DATASETS.values()],
+        "upload": {"max_mb": settings.DEMO_UPLOAD_MAX_MB, "questions": settings.DEMO_UPLOAD_QUESTIONS,
+                   "ttl_minutes": settings.DEMO_UPLOAD_TTL_MINUTES},
+    })
+
+
+_UPLOAD_GONE = "Tu fichero ha caducado o ya no está disponible. Súbelo de nuevo."
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([ScopedRateThrottle])
+def demo_upload(request):
+    max_bytes = settings.DEMO_UPLOAD_MAX_MB * 1024 * 1024
+    try:
+        too_big = int(request.META.get("CONTENT_LENGTH") or 0) > max_bytes + 64 * 1024
+    except ValueError:
+        too_big = False
+    if too_big:  # se rechaza antes de leer el cuerpo
+        return Response({"detail": f"El fichero supera el máximo de {settings.DEMO_UPLOAD_MAX_MB} MB."}, status=413)
+    file = request.FILES.get("file")
+    if file is None:
+        raise ValidationError({"detail": "Adjunta un fichero CSV, Excel o SQLite."})
+    if file.size > max_bytes:
+        return Response({"detail": f"El fichero supera el máximo de {settings.DEMO_UPLOAD_MAX_MB} MB."}, status=413)
+    try:
+        info = uploads.store(file.read(), file.name or "datos.csv")
+        meta = uploads.get(info["token"])
+        tables = external_db.get_schema(uploads.target(info["token"], meta))
+    except uploads.UploadError as exc:
+        raise ValidationError({"detail": str(exc)}) from exc
+    except ExternalDbError as exc:
+        raise ValidationError({"detail": f"No he podido leer los datos importados: {exc}"}) from exc
+    return Response({**info, "tables": tables}, status=status.HTTP_201_CREATED)
+
+
+demo_upload.cls.throttle_scope = "demo_upload"
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def demo_upload_info(request, token):
+    meta = uploads.get(token)
+    if meta is None:
+        return Response({"detail": _UPLOAD_GONE}, status=status.HTTP_404_NOT_FOUND)
+    tables = external_db.get_schema(uploads.target(token, meta))
+    return Response({"token": token, **uploads.public_meta(token, meta), "tables": tables})
 
 
 class DemoGlobalThrottle(SimpleRateThrottle):
@@ -263,13 +320,34 @@ def health(request):
 def demo_ask(request):
     data = DemoAskSerializer(data=request.data)
     data.is_valid(raise_exception=True)
-    reply = assistant.answer(
-        demo.demo_target(), data.validated_data["content"], data.validated_data["history"],
-        extra_info=demo.DEMO_INFO, allow_write=False,
-    )
+    v = data.validated_data
+    token = v.get("upload") or ""
+    questions_left = None
+    if token:
+        meta = uploads.get(token)
+        if meta is None:
+            return Response({"detail": _UPLOAD_GONE, "code": "upload_gone"}, status=status.HTTP_404_NOT_FOUND)
+        questions_left = uploads.take_question(token)
+        if questions_left is None:
+            return Response({
+                "detail": f"Ya has usado las {settings.DEMO_UPLOAD_QUESTIONS} preguntas de este fichero. "
+                          "Instala el proyecto para usarlo sin límites con tus propias bases de datos.",
+                "code": "upload_exhausted",
+            }, status=status.HTTP_403_FORBIDDEN)
+        target, extra = uploads.target(token, meta), uploads.extra_info(meta)
+    else:
+        key = _dataset_key(v.get("dataset"))
+        target, extra = demo.demo_target(key), demo.DATASETS[key].info
+    try:
+        reply = assistant.answer(target, v["content"], v["history"], extra_info=extra, allow_write=False)
+    except Exception:
+        if token:
+            uploads.give_back_question(token)  # si falla la IA, la pregunta no cuenta
+        raise
     return Response({
         "role": "assistant", "content": reply.answer, "sql": reply.sql, "sql_kind": reply.sql_kind,
         "sql_status": reply.sql_status, "result": reply.result, "chart": reply.chart, "error": reply.error,
+        "questions_left": questions_left,
     })
 
 

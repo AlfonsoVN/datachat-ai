@@ -13,7 +13,7 @@
 ![Groq](https://img.shields.io/badge/IA-Groq%20(gratis)-F55036)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
 
-**[▶ Probar la demo en vivo](https://datachat-ai-demo.onrender.com)** · sin registro, con una base de datos de ejemplo de una tienda
+**[▶ Probar la demo en vivo](https://datachat-ai-demo.onrender.com)** · sin registro: elige una base de ejemplo (tienda, instituto o clínica) o sube tu CSV, Excel o SQLite
 
 <img src="docs/screenshots/chat-grafico.png" alt="Chat de DataChat AI respondiendo cuántos clientes hay por ciudad con un gráfico de barras" width="900" />
 
@@ -28,7 +28,8 @@
 - 🛡️ **Segura por diseño:** las lecturas se ejecutan en **modo solo lectura a nivel de base de datos**, y cualquier cambio (INSERT, UPDATE, DELETE…) requiere tu confirmación explícita.
 - 🔐 **Multiusuario:** cada usuario tiene sus conexiones y chats. Las contraseñas de las BD se guardan cifradas.
 - 🧾 **Auditoría:** panel de administración con todo el SQL ejecutado, usuarios y estadísticas.
-- 🛒 **Demo sin registro:** una tienda online de ejemplo para probarlo al momento.
+- 🛒 **Demo sin registro:** tres bases de ejemplo (tienda online, instituto y clínica) para probarlo al momento.
+- 📄 **Prueba con tus datos:** sube un CSV, un Excel o una base SQLite (máx. 5 MB) y hazle 3 preguntas, sin cuenta.
 
 ## Capturas
 
@@ -81,6 +82,7 @@ Conectar una IA a una base de datos real exige tomarse en serio qué puede ejecu
 | Acceso a datos de otros usuarios | Cada conexión, chat y mensaje se filtra por su propietario en todos los endpoints. |
 | Robo de credenciales | Las contraseñas de las BD se cifran con Fernet (`FIELD_ENCRYPTION_KEY`) y nunca se devuelven al cliente. |
 | Leer ficheros del servidor con SQLite | Las rutas SQLite se limitan a `SQLITE_ALLOWED_DIRS`. |
+| Ficheros subidos a la demo | Nunca se abren tal cual: sus tablas y filas se copian a una BD SQLite nueva (sin vistas, triggers ni expresiones del esquema original), de solo lectura, que caduca en 1 hora. Límites de tamaño, filas y descompresión (zip bombs), 3 preguntas por fichero y 6 subidas por hora e IP. |
 | XSS con datos de la BD o de la IA | Los resultados se pintan con plantillas de Angular. El Markdown escapa todo el HTML antes de dar formato. |
 | Abuso | Límite de peticiones para el chat, la demo y el login. JWT con rotación y lista negra al cerrar sesión. |
 | Consultas pesadas | Límite de filas (`SQL_MAX_ROWS`) y timeout (`SQL_TIMEOUT_SECONDS`). |
@@ -132,7 +134,7 @@ python -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).dec
 
 ### Probarlo
 
-1. Abre **/chat/demo**: funciona sin cuenta, sobre la tienda de ejemplo, y es de solo lectura.
+1. Abre **/chat/demo**: funciona sin cuenta, es de solo lectura y en el selector puedes elegir otra base de ejemplo o subir tu propio fichero.
 2. Regístrate y añade una conexión. Para probar escrituras sin riesgo, usa *SQLite* con el fichero `tienda_ejemplo.sqlite3`, una copia editable de la demo.
 3. Con un usuario admin tienes además la pestaña **Admin**, con auditoría y gestión de usuarios.
 
@@ -151,7 +153,9 @@ Todas las opciones están en `backend/.env` (ver [`.env.example`](backend/.env.e
 | `AI_SUMMARIZE_RESULTS` | `True` | Segunda llamada para explicar los resultados con datos reales |
 | `THROTTLE_CHAT` / `THROTTLE_DEMO` / `THROTTLE_AUTH` | `60/hour` / `20/hour` / `20/hour` | Límites de peticiones (por IP) |
 | `THROTTLE_DEMO_GLOBAL` | `500/day` | Tope total de preguntas a la demo, para proteger la cuota de Groq |
-| `DEMO_ONLY` | `False` | Modo demo pública: solo el chat de la tienda, sin registro ni conexiones |
+| `DEMO_ONLY` | `False` | Modo demo pública: solo las bases de ejemplo y la subida de ficheros, sin registro ni conexiones |
+| `DEMO_UPLOAD_MAX_MB` / `DEMO_UPLOAD_QUESTIONS` / `DEMO_UPLOAD_TTL_MINUTES` | `5` / `3` / `60` | Ficheros subidos a la demo: tamaño máximo, preguntas por fichero y minutos hasta que se borran |
+| `THROTTLE_DEMO_UPLOAD` | `6/hour` | Subidas de ficheros a la demo (por IP) |
 | `FRONTEND_DIST` | — | Carpeta del build de Angular para servirlo desde Django (un solo contenedor) |
 | `NUM_PROXIES` | — | Proxies delante de la app (en Render, `1`), para limitar por la IP real |
 
@@ -186,7 +190,8 @@ La demo oficial está en **https://datachat-ai-demo.onrender.com**. En el plan g
 │   │   ├── sql_guard.py     # Clasificación lectura/escritura y validación
 │   │   ├── llm.py           # Cliente de Groq con modelo de respaldo
 │   │   ├── crypto.py        # Cifrado de contraseñas
-│   │   ├── demo.py          # Generador de la BD de demostración
+│   │   ├── demo.py          # Bases de demostración (tienda, instituto, clínica)
+│   │   ├── uploads.py       # Ficheros subidos a la demo -> BD SQLite temporal
 │   │   ├── views.py · serializers.py · models.py · urls.py
 │   │   └── tests.py
 │   └── backend/settings.py
@@ -210,7 +215,8 @@ La demo oficial está en **https://datachat-ai-demo.onrender.com**. En el plan g
 | CRUD | `/api/conversations/?connection={id}` | Chats |
 | POST | `/api/conversations/{id}/ask/` | Hacer una pregunta |
 | POST | `/api/messages/{id}/execute/` · `/cancel/` | Confirmar o cancelar una escritura pendiente |
-| GET, POST | `/api/demo/` · `/api/demo/ask/` | Demo pública |
+| GET, POST | `/api/demo/?dataset=` · `/api/demo/ask/` | Demo pública (bases de ejemplo o fichero subido) |
+| POST, GET | `/api/demo/upload/` · `/api/demo/upload/{token}/` | Subir un CSV, Excel o SQLite a la demo |
 | CRUD | `/api/admin/users/` | Gestión de usuarios (admin) |
 | GET | `/api/admin/query-logs/` · `/api/admin/stats/` | Auditoría y estadísticas (admin) |
 
