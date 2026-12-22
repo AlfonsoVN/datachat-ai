@@ -1,6 +1,7 @@
 import logging
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import transaction
@@ -12,7 +13,7 @@ from rest_framework.decorators import action, api_view, permission_classes, thro
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.throttling import ScopedRateThrottle, SimpleRateThrottle
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
@@ -235,9 +236,30 @@ def demo_info(request):
     return Response({"name": demo.DEMO_NAME, "description": demo.DEMO_INFO, "tables": external_db.get_schema(target)})
 
 
+class DemoGlobalThrottle(SimpleRateThrottle):
+    """Tope global diario de la demo (protege la cuota gratuita de la IA)."""
+
+    scope = "demo_global"
+
+    def get_cache_key(self, request, view):
+        return "throttle_demo_global"
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def app_config(request):
+    return Response({"demo_only": settings.DEMO_ONLY, "repo_url": "https://github.com/AlfonsoVN/datachat-ai"})
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def health(request):
+    return Response({"ok": True})
+
+
 @api_view(["POST"])
 @permission_classes([AllowAny])
-@throttle_classes([ScopedRateThrottle])
+@throttle_classes([ScopedRateThrottle, DemoGlobalThrottle])
 def demo_ask(request):
     data = DemoAskSerializer(data=request.data)
     data.is_valid(raise_exception=True)

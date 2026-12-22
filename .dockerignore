@@ -1,0 +1,15 @@
+.git
+.github
+docs
+**/node_modules
+**/.angular
+**/dist
+**/__pycache__
+**/*.pyc
+backend/.env
+backend/.venv
+backend/venv
+backend/db.sqlite3
+backend/staticfiles
+backend/demo/*.sqlite3
+backend/sqlite_databases/*

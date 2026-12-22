@@ -62,7 +62,12 @@
       }
     </header>
 
-    @if (isDemo() && !auth.isLoggedIn()) {
+    @if (config.demoOnly()) {
+      <div class="demo-notice">
+        Demo pública de solo lectura sobre una tienda de ejemplo.
+        <a class="btn-link" [href]="config.repoUrl()" target="_blank" rel="noopener">Instala el proyecto</a> para conectar tus propias bases de datos.
+      </div>
+    } @else if (isDemo() && !auth.isLoggedIn()) {
       <div class="demo-notice">
         Estás usando la base de datos de demostración.
         <button class="btn-link" (click)="ui.openAuth('register')">Crea una cuenta</button> para conectar las tuyas.

@@ -3,6 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { AuthService } from './auth.service';
+import { ConfigService } from './config.service';
 import {
   API,
   AdminStats,
@@ -45,7 +46,10 @@ export class UiService {
     this.toasts.update((t) => t.filter((x) => x.id !== id));
   }
 
+  private config = inject(ConfigService);
+
   openAuth(mode: 'login' | 'register' = 'login', redirect: string | null = null): void {
+    if (this.config.demoOnly()) return; // la demo pública no tiene cuentas
     this.redirectAfterLogin = redirect;
     this.authModal.set(mode);
   }
@@ -57,6 +61,7 @@ export const authGuard: CanActivateFn = (_route, state) => {
   const auth = inject(AuthService);
   const ui = inject(UiService);
   const router = inject(Router);
+  if (inject(ConfigService).demoOnly()) return router.createUrlTree(['/chat', 'demo']);
   return auth.loadUser().pipe(
     map((user) => {
       if (user) return true;

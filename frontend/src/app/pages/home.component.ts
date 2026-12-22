@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../core/auth.service';
+import { ConfigService } from '../core/config.service';
 import { UiService } from '../core/services';
 import { IconComponent } from '../shared/icon.component';
 
@@ -17,7 +18,9 @@ import { IconComponent } from '../shared/icon.component';
           <p>Pregunta en español y DataChat AI escribe el SQL, lo ejecuta de forma segura y te responde con datos, tablas y gráficos.</p>
           <div class="hero-actions">
             <a class="btn btn-light" routerLink="/chat/demo"><app-icon name="play" [size]="16" /> Probar la demo</a>
-            @if (auth.isLoggedIn()) {
+            @if (config.demoOnly()) {
+              <a class="btn btn-outline" [href]="config.repoUrl()" target="_blank" rel="noopener"><app-icon name="code" [size]="16" /> Código en GitHub</a>
+            } @else if (auth.isLoggedIn()) {
               <a class="btn btn-outline" routerLink="/connections/new"><app-icon name="plus" [size]="16" /> Añadir mi base de datos</a>
             } @else {
               <button class="btn btn-outline" (click)="ui.openAuth('register')">Crear cuenta gratis</button>
@@ -61,7 +64,16 @@ import { IconComponent } from '../shared/icon.component';
         </div>
       </section>
 
-      @if (!auth.isLoggedIn() && auth.ready()) {
+      @if (config.demoOnly()) {
+        <section class="cta card">
+          <h2>¿Quieres usarlo con tus bases de datos?</h2>
+          <p>Esta es una demo pública de solo lectura. El proyecto es open source: instálalo en tu equipo y conecta MySQL, PostgreSQL o SQLite.</p>
+          <div class="hero-actions center">
+            <a class="btn btn-primary" [href]="config.repoUrl()" target="_blank" rel="noopener">Ver el código e instrucciones</a>
+            <a class="btn btn-secondary" routerLink="/chat/demo">Probar la demo</a>
+          </div>
+        </section>
+      } @else if (!auth.isLoggedIn() && auth.ready()) {
         <section class="cta card">
           <h2>¿Listo para transformar tus datos?</h2>
           <p>Crea una cuenta, conecta tu base de datos y empieza a preguntar.</p>
@@ -108,6 +120,7 @@ export class HomeComponent {
   auth = inject(AuthService);
   ui = inject(UiService);
   router = inject(Router);
+  config = inject(ConfigService);
 
   steps = [
     { title: 'Conecta tu base de datos', text: 'Añade los datos de conexión y compruébala con un clic. También puedes probar con nuestra tienda de demostración.' },
@@ -116,7 +129,8 @@ export class HomeComponent {
   ];
 
   go(path: string) {
-    if (this.auth.isLoggedIn()) this.router.navigateByUrl(path);
+    if (this.config.demoOnly()) window.open(this.config.repoUrl(), '_blank', 'noopener');
+    else if (this.auth.isLoggedIn()) this.router.navigateByUrl(path);
     else this.ui.openAuth('login', path);
   }
 }

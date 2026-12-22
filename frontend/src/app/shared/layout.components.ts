@@ -2,6 +2,7 @@ import { Component, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../core/auth.service';
+import { ConfigService } from '../core/config.service';
 import { apiError } from '../core/models';
 import { UiService } from '../core/services';
 import { IconComponent } from './icon.component';
@@ -153,8 +154,11 @@ export class AuthModalComponent {
           <a routerLink="/admin" routerLinkActive="active">Admin</a>
         }
         <div class="right">
-          @if (auth.user(); as u) {
-            <span class="user"><app-icon name="user" [size]="16" /> {{ u.first_name || u.email }}</span>
+          @if (config.demoOnly()) {
+            <span class="demo-pill">Demo pública</span>
+            <a class="btn btn-ghost-light" [href]="config.repoUrl()" target="_blank" rel="noopener"><app-icon name="code" [size]="16" /> Ver en GitHub</a>
+          } @else if (auth.user()) {
+            <span class="user"><app-icon name="user" [size]="16" /> {{ auth.user()?.first_name || auth.user()?.email }}</span>
             <button class="btn btn-ghost-light" (click)="auth.logout()"><app-icon name="logout" [size]="16" /> Salir</button>
           } @else if (auth.ready()) {
             <button class="btn btn-ghost-light" (click)="ui.openAuth('login')">Iniciar sesión</button>
@@ -177,6 +181,7 @@ export class AuthModalComponent {
     .right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
     .user { display: flex; align-items: center; gap: 6px; color: #c5c5d8; font-size: 14px; margin-right: 4px; }
     .burger { display: none; margin-left: auto; color: #fff; }
+    .demo-pill { font-size: 12.5px; padding: 4px 10px; border-radius: 999px; background: rgba(240, 164, 58, .15); color: var(--warning); }
     @media (max-width: 860px) {
       .burger { display: inline-flex; }
       .links { display: none; position: absolute; top: var(--nav-h); left: 0; right: 0; flex-direction: column; align-items: stretch;
@@ -188,6 +193,7 @@ export class AuthModalComponent {
 })
 export class NavbarComponent {
   auth = inject(AuthService);
+  config = inject(ConfigService);
   ui = inject(UiService);
   open = signal(false);
 

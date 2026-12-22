@@ -1,0 +1,24 @@
+# Blueprint de Render para la demo pública (plan gratuito).
+# Despliegue: https://render.com/deploy?repo=https://github.com/AlfonsoVN/datachat-ai
+services:
+  - type: web
+    name: datachat-ai-demo
+    runtime: docker
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /api/health/
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false          # se pide al crear el servicio
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEMO_ONLY
+        value: "True"
+      - key: DEBUG
+        value: "False"
+      - key: NUM_PROXIES
+        value: "1"
+      - key: THROTTLE_DEMO
+        value: 15/hour
+      - key: THROTTLE_DEMO_GLOBAL
+        value: 400/day

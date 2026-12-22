@@ -17,6 +17,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = config("SECRET_KEY")
 DEBUG = config("DEBUG", default=False, cast=bool)
 ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="localhost,127.0.0.1", cast=Csv())
+if render_host := config("RENDER_EXTERNAL_HOSTNAME", default=""):  # Render lo define automáticamente
+    ALLOWED_HOSTS.append(render_host)
+
+# Modo demo pública: solo el chat con la tienda de ejemplo (sin registro ni conexiones).
+DEMO_ONLY = config("DEMO_ONLY", default=False, cast=bool)
+# Carpeta con el build de Angular para servirlo desde Django (despliegue en un solo contenedor).
+FRONTEND_DIST = config("FRONTEND_DIST", default="")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -35,6 +42,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -84,6 +92,16 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+if FRONTEND_DIST:
+    WHITENOISE_ROOT = FRONTEND_DIST  # sirve index.html, JS, CSS e imágenes de Angular
+    WHITENOISE_MAX_AGE = 3600
+
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = "same-origin"
+    X_FRAME_OPTIONS = "DENY"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # --- API / Auth --------------------------------------------------------------
@@ -97,7 +115,10 @@ REST_FRAMEWORK = {
         "chat": config("THROTTLE_CHAT", default="60/hour"),
         "demo": config("THROTTLE_DEMO", default="20/hour"),
         "auth": config("THROTTLE_AUTH", default="20/hour"),
+        "demo_global": config("THROTTLE_DEMO_GLOBAL", default="500/day"),
     },
+    # Detrás de un proxy (Render) hay que leer la IP real de X-Forwarded-For.
+    "NUM_PROXIES": config("NUM_PROXIES", default=None, cast=lambda v: int(v) if v not in (None, "") else None),
     "EXCEPTION_HANDLER": "api.exceptions.api_exception_handler",
 }
 

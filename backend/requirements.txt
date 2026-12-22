@@ -9,3 +9,5 @@ cryptography>=44
 groq>=0.23
 PyMySQL>=1.1
 psycopg[binary]>=3.2
+gunicorn>=23
+whitenoise>=6.8

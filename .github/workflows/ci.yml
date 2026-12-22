@@ -43,3 +43,22 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npx ng build
+
+  docker:
+    name: Imagen Docker (demo)
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t datachat-demo .
+      - name: Smoke test
+        run: |
+          docker run -d --name demo -p 8000:8000 -e SECRET_KEY=ci-not-secret -e ALLOWED_HOSTS=localhost datachat-demo
+          for i in $(seq 1 30); do curl -fs http://localhost:8000/api/health/ && break; sleep 2; done
+          curl -fs http://localhost:8000/api/config/ | grep -q '"demo_only":true'
+          curl -fs http://localhost:8000/ | grep -qi '<app-root'
+          curl -fs http://localhost:8000/chat/demo | grep -qi '<app-root'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/api/connections/)" = 404
+          curl -fs http://localhost:8000/api/demo/ > /dev/null
+      - if: failure()
+        run: docker logs demo

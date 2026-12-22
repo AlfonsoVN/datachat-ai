@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, catchError, map, of, switchMap } from 'rxjs';
 import { AuthService } from '../core/auth.service';
+import { ConfigService } from '../core/config.service';
 import { ChatMessage, Connection, Conversation, SchemaTable, apiError } from '../core/models';
 import { ChatService, ConnectionsService, UiService } from '../core/services';
 import { IconComponent } from '../shared/icon.component';
@@ -36,6 +37,7 @@ export class ChatComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   auth = inject(AuthService);
   ui = inject(UiService);
+  config = inject(ConfigService);
 
   private scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   private inputEl = viewChild<ElementRef<HTMLTextAreaElement>>('input');
@@ -100,7 +102,10 @@ export class ChatComponent implements OnInit {
         this.router.navigate(['/chat', (user && this.connections()[0]?.id) || 'demo'], { replaceUrl: true });
         return;
       }
-      if (id === 'demo') return this.openDemo();
+      if (id === 'demo' || this.config.demoOnly()) {
+        if (id !== 'demo') this.router.navigate(['/chat', 'demo'], { replaceUrl: true });
+        return this.openDemo();
+      }
       if (!user) {
         this.ui.openAuth('login', `/chat/${id}`);
         this.router.navigate(['/chat', 'demo'], { replaceUrl: true });

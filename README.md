@@ -147,7 +147,24 @@ Todas las opciones están en `backend/.env` (ver [`.env.example`](backend/.env.e
 | `SQL_MAX_ROWS` / `SQL_TIMEOUT_SECONDS` | `500` / `15` | Límites de cada consulta |
 | `SQLITE_ALLOWED_DIRS` | `sqlite_databases` | Carpetas permitidas para ficheros SQLite |
 | `AI_SUMMARIZE_RESULTS` | `True` | Segunda llamada para explicar los resultados con datos reales |
-| `THROTTLE_CHAT` / `THROTTLE_DEMO` / `THROTTLE_AUTH` | `60/hour` / `20/hour` / `20/hour` | Límites de peticiones |
+| `THROTTLE_CHAT` / `THROTTLE_DEMO` / `THROTTLE_AUTH` | `60/hour` / `20/hour` / `20/hour` | Límites de peticiones (por IP) |
+| `THROTTLE_DEMO_GLOBAL` | `500/day` | Tope total de preguntas a la demo, para proteger la cuota de Groq |
+| `DEMO_ONLY` | `False` | Modo demo pública: solo el chat de la tienda, sin registro ni conexiones |
+| `FRONTEND_DIST` | — | Carpeta del build de Angular para servirlo desde Django (un solo contenedor) |
+| `NUM_PROXIES` | — | Proxies delante de la app (en Render, `1`), para limitar por la IP real |
+
+## Desplegar la demo pública
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/AlfonsoVN/datachat-ai)
+
+El [`Dockerfile`](Dockerfile) compila Angular y lo sirve desde Django con gunicorn y WhiteNoise, en modo `DEMO_ONLY`. El blueprint [`render.yaml`](render.yaml) lo despliega en el plan gratuito de Render: genera `SECRET_KEY` y solo pide `GROQ_API_KEY` (mejor una clave aparte de la de desarrollo).
+
+```bash
+docker build -t datachat-demo .
+docker run -p 8000:8000 -e SECRET_KEY=cambia-esto -e GROQ_API_KEY=gsk_... datachat-demo
+```
+
+En el plan gratuito el servicio se duerme tras 15 minutos sin visitas, y la primera carga tarda unos 30-60 s en despertar.
 
 ## Stack y estructura
 
@@ -203,11 +220,12 @@ Todas las opciones están en `backend/.env` (ver [`.env.example`](backend/.env.e
 cd backend && python manage.py test api
 ```
 
-Cubren la clasificación del SQL, el bloqueo real de escrituras en modo lectura, el aislamiento entre usuarios, los permisos de admin, el cifrado de contraseñas, el flujo de confirmación y el reintento tras un error, con la IA simulada. GitHub Actions ejecuta los tests y el build del frontend en cada push.
+Cubren la clasificación del SQL, el bloqueo real de escrituras en modo lectura, el aislamiento entre usuarios, los permisos de admin, el cifrado de contraseñas, el flujo de confirmación y el reintento tras un error, con la IA simulada. GitHub Actions ejecuta los tests, el build del frontend y una prueba de humo de la imagen Docker en cada push.
 
 ## Próximos pasos
 
-- [ ] Despliegue de la demo pública (Docker y PostgreSQL como BD interna)
+- [x] Imagen Docker y blueprint de Render para la demo pública
+- [ ] PostgreSQL como BD interna para un despliegue completo con cuentas
 - [ ] Respuestas en streaming
 - [ ] Subir ficheros SQLite o CSV desde la interfaz
 - [ ] Soporte para SQL Server
