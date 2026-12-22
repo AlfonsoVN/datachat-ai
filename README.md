@@ -1,0 +1,222 @@
+<div align="center">
+
+<img src="frontend/public/fav.png" alt="" width="72" />
+
+# DataChat AI
+
+**Habla con tus bases de datos en español.** Conecta MySQL, PostgreSQL o SQLite, pregunta en lenguaje natural y la IA escribe el SQL, lo ejecuta de forma segura y te responde con datos, tablas y gráficos.
+
+[![CI](https://github.com/AlfonsoVN/datachat-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/AlfonsoVN/datachat-ai/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![Django](https://img.shields.io/badge/Django-5.2-092E20?logo=django&logoColor=white)
+![Angular](https://img.shields.io/badge/Angular-19-DD0031?logo=angular&logoColor=white)
+![Groq](https://img.shields.io/badge/IA-Groq%20(gratis)-F55036)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
+
+<img src="docs/screenshots/chat-grafico.png" alt="Chat de DataChat AI respondiendo cuántos clientes hay por ciudad con un gráfico de barras" width="900" />
+
+</div>
+
+## Qué hace
+
+- 💬 **Preguntas en lenguaje natural:** "¿Qué 5 categorías facturan más?", "¿y de esas, cuál vende más unidades?". Entiende el contexto de la conversación.
+- 🧠 **SQL a partir de tu esquema real:** tablas, columnas, claves foráneas e incluso los valores de las columnas tipo estado o categoría, para que los filtros acierten (`'entregado'` y no `'Entregado'`).
+- 🔁 **Se corrige sola:** si una consulta falla, la IA recibe el error y la reescribe.
+- 📊 **Respuestas útiles:** una explicación con las cifras concretas, la tabla de resultados (exportable a CSV), un gráfico cuando tiene sentido y el SQL utilizado.
+- 🛡️ **Segura por diseño:** las lecturas se ejecutan en **modo solo lectura a nivel de base de datos**, y cualquier cambio (INSERT, UPDATE, DELETE…) requiere tu confirmación explícita.
+- 🔐 **Multiusuario:** cada usuario tiene sus conexiones y chats. Las contraseñas de las BD se guardan cifradas.
+- 🧾 **Auditoría:** panel de administración con todo el SQL ejecutado, usuarios y estadísticas.
+- 🛒 **Demo sin registro:** una tienda online de ejemplo para probarlo al momento.
+
+## Capturas
+
+| Tabla de resultados | Confirmación antes de modificar datos |
+|---|---|
+| ![Resultado en tabla](docs/screenshots/chat-tabla.png) | ![Confirmación de una sentencia UPDATE](docs/screenshots/confirmar-escritura.png) |
+
+| Inicio | Mis conexiones | Panel de administración |
+|---|---|---|
+| ![Inicio](docs/screenshots/home.png) | ![Conexiones](docs/screenshots/conexiones.png) | ![Admin](docs/screenshots/admin.png) |
+
+## Cómo funciona
+
+```mermaid
+sequenceDiagram
+    actor U as Usuario
+    participant F as Angular
+    participant B as Django API
+    participant L as IA (Groq)
+    participant D as Tu base de datos
+
+    U->>F: "¿Clientes por ciudad?"
+    F->>B: POST /conversations/{id}/ask/
+    B->>D: Lee el esquema (en caché 5 min)
+    B->>L: Esquema + contexto + historial + pregunta
+    L-->>B: JSON {answer, sql, chart}
+    B->>B: Valida: una sola sentencia, ¿lectura o escritura?
+    alt Lectura
+        B->>D: Ejecuta en transacción de SOLO LECTURA (límite de filas y timeout)
+        D-->>B: Filas
+        B->>L: Resume el resultado con los datos reales
+        B-->>F: Respuesta + tabla + gráfico
+    else Escritura
+        B-->>F: SQL pendiente de confirmación
+        U->>F: Pulsa "Ejecutar"
+        F->>B: POST /messages/{id}/execute/
+        B->>D: Ejecuta y registra en la auditoría
+    end
+```
+
+## Seguridad
+
+Conectar una IA a una base de datos real exige tomarse en serio qué puede ejecutar. El proyecto aplica varias capas:
+
+| Riesgo | Medida |
+|---|---|
+| La IA genera algo destructivo | Las lecturas se ejecutan con `SET TRANSACTION READ ONLY` (PostgreSQL), `SET SESSION TRANSACTION READ ONLY` (MySQL) o `mode=ro` + `PRAGMA query_only` (SQLite). Aunque el SQL se clasificara mal, la BD rechaza la escritura. |
+| Varias sentencias encadenadas (`SELECT 1; DROP …`) | Se analiza con `sqlparse` y solo se admite una sentencia. |
+| Modificaciones no deseadas | Las escrituras se guardan *pendientes* en el servidor y se ejecutan por id de mensaje tras confirmar. El navegador nunca envía SQL. |
+| Acceso a datos de otros usuarios | Cada conexión, chat y mensaje se filtra por su propietario en todos los endpoints. |
+| Robo de credenciales | Las contraseñas de las BD se cifran con Fernet (`FIELD_ENCRYPTION_KEY`) y nunca se devuelven al cliente. |
+| Leer ficheros del servidor con SQLite | Las rutas SQLite se limitan a `SQLITE_ALLOWED_DIRS`. |
+| XSS con datos de la BD o de la IA | Los resultados se pintan con plantillas de Angular. El Markdown escapa todo el HTML antes de dar formato. |
+| Abuso | Límite de peticiones para el chat, la demo y el login. JWT con rotación y lista negra al cerrar sesión. |
+| Consultas pesadas | Límite de filas (`SQL_MAX_ROWS`) y timeout (`SQL_TIMEOUT_SECONDS`). |
+
+> 💡 Recomendación: conecta con un usuario de base de datos que tenga **solo permisos de lectura** si no necesitas modificar datos desde el chat.
+
+> ⚠️ Privacidad: para generar y explicar las consultas se envían a Groq el esquema, unos pocos valores de muestra y un extracto de los resultados. No lo uses con datos que no puedan salir de tu organización.
+
+## Puesta en marcha
+
+**Requisitos:** Python 3.11 o superior, Node.js 20 o superior y una clave **gratuita** de Groq ([console.groq.com/keys](https://console.groq.com/keys)).
+
+### Opción rápida (Windows)
+
+```powershell
+git clone https://github.com/AlfonsoVN/datachat-ai.git
+cd datachat-ai
+.\iniciar.ps1
+```
+
+El script crea el entorno de Python, instala las dependencias y genera `backend/.env` (solo te pide la clave de Groq). Después prepara la BD y la demo, arranca el backend y el frontend y abre http://localhost:4200.
+
+### Manual (Windows, macOS, Linux)
+
+```bash
+# Backend
+cd backend
+python -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env                 # rellena SECRET_KEY, FIELD_ENCRYPTION_KEY y GROQ_API_KEY
+python manage.py migrate
+python manage.py create_demo_db
+python manage.py createsuperuser     # usa tu email como username
+python manage.py runserver 8000
+
+# Frontend (otra terminal)
+cd frontend
+npm install
+npm start                            # http://localhost:4200, que redirige /api al backend
+```
+
+Para generar las claves del `.env`:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(50))"                               # SECRET_KEY
+python -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"    # FIELD_ENCRYPTION_KEY
+```
+
+### Probarlo
+
+1. Abre **/chat/demo**: funciona sin cuenta, sobre la tienda de ejemplo, y es de solo lectura.
+2. Regístrate y añade una conexión. Para probar escrituras sin riesgo, usa *SQLite* con el fichero `tienda_ejemplo.sqlite3`, una copia editable de la demo.
+3. Con un usuario admin tienes además la pestaña **Admin**, con auditoría y gestión de usuarios.
+
+## Configuración
+
+Todas las opciones están en `backend/.env` (ver [`.env.example`](backend/.env.example)).
+
+| Variable | Por defecto | Descripción |
+|---|---|---|
+| `GROQ_API_KEY` | — | Clave de la API de Groq (obligatoria) |
+| `GROQ_MODEL` / `GROQ_FALLBACK_MODEL` | `openai/gpt-oss-120b` / `qwen/qwen3.8-27b` | El de respaldo se usa si el principal falla o alcanza el límite |
+| `SECRET_KEY` | — | Clave de Django |
+| `FIELD_ENCRYPTION_KEY` | derivada de `SECRET_KEY` | Clave Fernet para las contraseñas de las conexiones |
+| `SQL_MAX_ROWS` / `SQL_TIMEOUT_SECONDS` | `500` / `15` | Límites de cada consulta |
+| `SQLITE_ALLOWED_DIRS` | `sqlite_databases` | Carpetas permitidas para ficheros SQLite |
+| `AI_SUMMARIZE_RESULTS` | `True` | Segunda llamada para explicar los resultados con datos reales |
+| `THROTTLE_CHAT` / `THROTTLE_DEMO` / `THROTTLE_AUTH` | `60/hour` / `20/hour` / `20/hour` | Límites de peticiones |
+
+## Stack y estructura
+
+| Capa | Tecnología |
+|---|---|
+| Frontend | Angular 19 (standalone, signals, control flow), Chart.js |
+| API | Django 5.2, Django REST Framework, SimpleJWT |
+| BD externas | SQLAlchemy 2 con PyMySQL y psycopg 3; `sqlparse` para validar |
+| IA | Groq (API compatible con OpenAI), salida JSON estructurada |
+| BD interna | SQLite |
+
+```
+├── backend/
+│   ├── api/
+│   │   ├── assistant.py     # Flujo pregunta → SQL → resultado → respuesta (prompts, reintento, resumen)
+│   │   ├── external_db.py   # Conexión, esquema, ejecución en solo lectura
+│   │   ├── sql_guard.py     # Clasificación lectura/escritura y validación
+│   │   ├── llm.py           # Cliente de Groq con modelo de respaldo
+│   │   ├── crypto.py        # Cifrado de contraseñas
+│   │   ├── demo.py          # Generador de la BD de demostración
+│   │   ├── views.py · serializers.py · models.py · urls.py
+│   │   └── tests.py
+│   └── backend/settings.py
+├── frontend/src/app/
+│   ├── core/                # Modelos, autenticación (JWT + renovación), interceptor, servicios, guards
+│   ├── shared/              # Navbar, modal de acceso, tabla, gráfico, Markdown, iconos
+│   └── pages/               # Inicio, chat, conexiones, admin
+└── iniciar.ps1
+```
+
+<details>
+<summary><b>Endpoints de la API</b></summary>
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | `/api/auth/register/` · `/login/` · `/refresh/` · `/logout/` | Autenticación JWT |
+| GET, PATCH | `/api/auth/me/` | Usuario actual |
+| CRUD | `/api/connections/` | Conexiones del usuario |
+| POST | `/api/connections/test/` | Probar parámetros sin guardar |
+| GET | `/api/connections/{id}/schema/` | Esquema de la BD |
+| CRUD | `/api/conversations/?connection={id}` | Chats |
+| POST | `/api/conversations/{id}/ask/` | Hacer una pregunta |
+| POST | `/api/messages/{id}/execute/` · `/cancel/` | Confirmar o cancelar una escritura pendiente |
+| GET, POST | `/api/demo/` · `/api/demo/ask/` | Demo pública |
+| CRUD | `/api/admin/users/` | Gestión de usuarios (admin) |
+| GET | `/api/admin/query-logs/` · `/api/admin/stats/` | Auditoría y estadísticas (admin) |
+
+</details>
+
+## Tests
+
+```bash
+cd backend && python manage.py test api
+```
+
+Cubren la clasificación del SQL, el bloqueo real de escrituras en modo lectura, el aislamiento entre usuarios, los permisos de admin, el cifrado de contraseñas, el flujo de confirmación y el reintento tras un error, con la IA simulada. GitHub Actions ejecuta los tests y el build del frontend en cada push.
+
+## Próximos pasos
+
+- [ ] Despliegue de la demo pública (Docker y PostgreSQL como BD interna)
+- [ ] Respuestas en streaming
+- [ ] Subir ficheros SQLite o CSV desde la interfaz
+- [ ] Soporte para SQL Server
+- [ ] Tests end-to-end del frontend
+
+## Licencia
+
+[MIT](LICENSE)
+
+## Autor
+
+Hecho por [AlfonsoVN](https://github.com/AlfonsoVN).

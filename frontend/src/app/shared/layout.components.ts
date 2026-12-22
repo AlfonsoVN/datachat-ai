@@ -1,0 +1,203 @@
+import { Component, effect, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { AuthService } from '../core/auth.service';
+import { apiError } from '../core/models';
+import { UiService } from '../core/services';
+import { IconComponent } from './icon.component';
+
+// --- Toasts --------------------------------------------------------------------
+
+@Component({
+  selector: 'app-toasts',
+  standalone: true,
+  imports: [IconComponent],
+  template: `
+    <div class="toasts" aria-live="polite">
+      @for (t of ui.toasts(); track t.id) {
+        <div class="toast" [class]="t.kind" (click)="ui.dismiss(t.id)">
+          <app-icon [name]="t.kind === 'error' ? 'alert' : t.kind === 'info' ? 'info' : 'check'" />
+          <span>{{ t.message }}</span>
+        </div>
+      }
+    </div>
+  `,
+  styles: `
+    .toasts { position: fixed; right: 20px; top: calc(var(--nav-h) + 14px); z-index: 3000; display: flex; flex-direction: column; gap: 10px; max-width: 420px; }
+    .toast { display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px; border-radius: 12px; color: #fff; cursor: pointer;
+             box-shadow: 0 10px 30px rgba(0,0,0,.25); animation: in .25s ease-out; font-size: 14.5px; line-height: 1.4; }
+    .success { background: #1f8a5b; } .error { background: #c2414b; } .info { background: #4b55c4; }
+    @keyframes in { from { transform: translateY(-10px); opacity: 0; } }
+  `,
+})
+export class ToastsComponent {
+  ui = inject(UiService);
+}
+
+// --- Modal de login / registro ----------------------------------------------------
+
+@Component({
+  selector: 'app-auth-modal',
+  standalone: true,
+  imports: [FormsModule, IconComponent],
+  template: `
+    @if (ui.authModal(); as mode) {
+      <div class="overlay" (click)="close()">
+        <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+          <button class="icon-btn close" (click)="close()" aria-label="Cerrar"><app-icon name="x" /></button>
+          <div class="tabs">
+            <button [class.active]="mode === 'login'" (click)="switch('login')">Iniciar sesión</button>
+            <button [class.active]="mode === 'register'" (click)="switch('register')">Crear cuenta</button>
+          </div>
+
+          <form (ngSubmit)="submit()" #f="ngForm">
+            @if (mode === 'register') {
+              <div class="row-2">
+                <label>Nombre<input name="first_name" [(ngModel)]="form.first_name" required autocomplete="given-name" /></label>
+                <label>Apellidos<input name="last_name" [(ngModel)]="form.last_name" autocomplete="family-name" /></label>
+              </div>
+            }
+            <label>Correo electrónico<input type="email" name="email" [(ngModel)]="form.email" required email autocomplete="email" /></label>
+            <label>Contraseña
+              <input type="password" name="password" [(ngModel)]="form.password" required [minlength]="mode === 'register' ? 8 : 1"
+                     [autocomplete]="mode === 'register' ? 'new-password' : 'current-password'" />
+            </label>
+            @if (mode === 'register') {
+              <label>Repite la contraseña<input type="password" name="confirm" [(ngModel)]="form.confirm" required autocomplete="new-password" /></label>
+              <p class="hint">Mínimo 8 caracteres, que no sea solo números ni demasiado común.</p>
+            }
+            @if (error()) { <p class="form-error">{{ error() }}</p> }
+            <button class="btn btn-primary full" type="submit" [disabled]="f.invalid || busy()">
+              {{ busy() ? 'Un momento…' : mode === 'login' ? 'Entrar' : 'Crear cuenta' }}
+            </button>
+          </form>
+        </div>
+      </div>
+    }
+  `,
+  styles: `
+    .modal { position: relative; width: min(440px, 92vw); }
+    .close { position: absolute; top: 14px; right: 14px; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 22px; background: var(--light-2); padding: 5px; border-radius: 12px; }
+    .tabs button { flex: 1; border: 0; background: transparent; padding: 10px; border-radius: 9px; font-weight: 600; color: var(--ink-soft); cursor: pointer; }
+    .tabs button.active { background: #fff; color: var(--ink); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+    form { display: flex; flex-direction: column; gap: 14px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .hint { margin: -6px 0 0; font-size: 12.5px; color: var(--ink-muted); }
+    .full { width: 100%; justify-content: center; margin-top: 6px; }
+  `,
+})
+export class AuthModalComponent {
+  ui = inject(UiService);
+  private auth = inject(AuthService);
+  private router = inject(Router);
+  busy = signal(false);
+  error = signal('');
+  form = { first_name: '', last_name: '', email: '', password: '', confirm: '' };
+
+  switch(mode: 'login' | 'register') {
+    this.error.set('');
+    this.ui.authModal.set(mode);
+  }
+
+  close() {
+    this.ui.authModal.set(null);
+    this.error.set('');
+  }
+
+  submit() {
+    const mode = this.ui.authModal();
+    const { first_name, last_name, email, password, confirm } = this.form;
+    if (mode === 'register' && password !== confirm) {
+      this.error.set('Las contraseñas no coinciden.');
+      return;
+    }
+    this.busy.set(true);
+    this.error.set('');
+    const req = mode === 'login' ? this.auth.login(email, password) : this.auth.register({ first_name, last_name, email, password });
+    req.subscribe({
+      next: (user) => {
+        this.busy.set(false);
+        this.ui.toast(mode === 'login' ? `¡Hola de nuevo, ${user.first_name || user.email}!` : '¡Cuenta creada! Ya puedes añadir tus conexiones.');
+        this.form = { first_name: '', last_name: '', email: '', password: '', confirm: '' };
+        this.close();
+        const target = this.ui.redirectAfterLogin;
+        this.ui.redirectAfterLogin = null;
+        if (target) this.router.navigateByUrl(target);
+      },
+      error: (err) => {
+        this.busy.set(false);
+        this.error.set(apiError(err, mode === 'login' ? 'Correo o contraseña incorrectos.' : 'No se pudo crear la cuenta.'));
+      },
+    });
+  }
+}
+
+// --- Navbar --------------------------------------------------------------------
+
+@Component({
+  selector: 'app-navbar',
+  standalone: true,
+  imports: [RouterLink, RouterLinkActive, IconComponent],
+  template: `
+    <nav class="navbar">
+      <a routerLink="/" class="brand"><img src="fav.png" alt="" /><span>DataChat <b>AI</b></span></a>
+      <button class="icon-btn burger" (click)="open.set(!open())" aria-label="Menú"><app-icon name="menu" /></button>
+      <div class="links" [class.open]="open()" (click)="open.set(false)">
+        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Inicio</a>
+        <a routerLink="/chat" routerLinkActive="active">Chat</a>
+        @if (auth.isLoggedIn()) {
+          <a routerLink="/connections" routerLinkActive="active">Mis conexiones</a>
+        }
+        @if (auth.isAdmin()) {
+          <a routerLink="/admin" routerLinkActive="active">Admin</a>
+        }
+        <div class="right">
+          @if (auth.user(); as u) {
+            <span class="user"><app-icon name="user" [size]="16" /> {{ u.first_name || u.email }}</span>
+            <button class="btn btn-ghost-light" (click)="auth.logout()"><app-icon name="logout" [size]="16" /> Salir</button>
+          } @else if (auth.ready()) {
+            <button class="btn btn-ghost-light" (click)="ui.openAuth('login')">Iniciar sesión</button>
+            <button class="btn btn-primary" (click)="ui.openAuth('register')">Regístrate</button>
+          }
+        </div>
+      </div>
+    </nav>
+  `,
+  styles: `
+    .navbar { position: fixed; inset: 0 0 auto 0; height: var(--nav-h); z-index: 1000; display: flex; align-items: center; gap: 28px;
+              padding: 0 24px; background: rgba(24, 24, 38, 0.92); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(255,255,255,.06); }
+    .brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-family: 'Poppins', sans-serif; font-size: 19px; font-weight: 600; }
+    .brand img { height: 34px; width: auto; }
+    .brand b { background: var(--gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .links { display: flex; align-items: center; gap: 6px; flex: 1; }
+    .links > a { color: #c5c5d8; text-decoration: none; padding: 8px 14px; border-radius: 9px; font-weight: 500; transition: .2s; }
+    .links > a:hover { color: #fff; background: rgba(255,255,255,.06); }
+    .links > a.active { color: #fff; background: rgba(138, 131, 244, .22); }
+    .right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .user { display: flex; align-items: center; gap: 6px; color: #c5c5d8; font-size: 14px; margin-right: 4px; }
+    .burger { display: none; margin-left: auto; color: #fff; }
+    @media (max-width: 860px) {
+      .burger { display: inline-flex; }
+      .links { display: none; position: absolute; top: var(--nav-h); left: 0; right: 0; flex-direction: column; align-items: stretch;
+               background: #1b1b2c; padding: 12px; border-bottom: 1px solid rgba(255,255,255,.08); }
+      .links.open { display: flex; }
+      .right { margin: 8px 0 0; flex-wrap: wrap; }
+    }
+  `,
+})
+export class NavbarComponent {
+  auth = inject(AuthService);
+  ui = inject(UiService);
+  open = signal(false);
+
+  constructor() {
+    // Si la sesión caduca y no se puede renovar, avisar.
+    let wasLogged = false;
+    effect(() => {
+      const logged = this.auth.isLoggedIn();
+      if (wasLogged && !logged && this.auth.ready()) this.ui.toast('Sesión cerrada.', 'info');
+      wasLogged = logged;
+    });
+  }
+}

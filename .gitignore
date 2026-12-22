@@ -1,0 +1,22 @@
+# Secretos y datos locales
+.env
+*.sqlite3
+db.sqlite3
+backend/sqlite_databases/*
+!backend/sqlite_databases/.gitkeep
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Node / Angular
+node_modules/
+dist/
+.angular/
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+*.log

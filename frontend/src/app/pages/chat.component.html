@@ -1,0 +1,179 @@
+<div class="chat-layout">
+  <aside class="sidebar" [class.open]="sidebarOpen()">
+    <label class="selector">
+      <span>Base de datos</span>
+      <select [value]="current() ?? ''" (change)="selectConnection($any($event.target).value)">
+        <option value="demo" [selected]="isDemo()">🛒 Tienda demo</option>
+        @for (c of connections(); track c.id) {
+          <option [value]="c.id" [selected]="current() === c.id">{{ c.name }}</option>
+        }
+      </select>
+    </label>
+    @if (auth.isLoggedIn()) {
+      <a class="add-conn" routerLink="/connections/new"><app-icon name="plus" [size]="14" /> Añadir conexión</a>
+    }
+
+    <button class="new-chat" (click)="newChat()"><app-icon name="plus" [size]="16" /> Nuevo chat</button>
+
+    @if (!isDemo()) {
+      <div class="section-title">Historial</div>
+      <ul class="conv-list">
+        @for (c of conversations(); track c.id) {
+          <li [class.active]="c.id === activeId()" (click)="openConversation(c.id)">
+            <app-icon name="chat" [size]="15" />
+            <span class="title">{{ c.title }}</span>
+            <button class="icon-btn mini" (click)="renameConversation(c, $event)" title="Renombrar"><app-icon name="edit" [size]="14" /></button>
+            <button class="icon-btn mini danger" (click)="deleteConversation(c, $event)" title="Eliminar"><app-icon name="trash" [size]="14" /></button>
+          </li>
+        } @empty {
+          <li class="muted">Todavía no hay chats.</li>
+        }
+      </ul>
+    }
+
+    <button class="section-title toggle" (click)="schemaOpen.set(!schemaOpen())">
+      <app-icon name="table" [size]="14" /> Esquema ({{ schema().length }}) <span class="caret">{{ schemaOpen() ? '▾' : '▸' }}</span>
+    </button>
+    @if (schemaOpen()) {
+      <ul class="schema">
+        @for (t of schema(); track t.name) {
+          <li>
+            <button class="table-name" (click)="askAboutTable(t)" [title]="'Preguntar por ' + t.name">
+              {{ t.name }} @if (t.kind === 'view') { <em>vista</em> }
+            </button>
+            <div class="cols">
+              @for (col of t.columns; track col.name) {
+                <span [class.pk]="col.pk" [title]="col.type">{{ col.name }}</span>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </aside>
+
+  <main class="main">
+    <header class="chat-header">
+      <button class="icon-btn burger" (click)="sidebarOpen.set(!sidebarOpen())" aria-label="Menú"><app-icon name="menu" /></button>
+      <app-icon name="database" />
+      <strong>{{ currentName() }}</strong>
+      @if (isDemo()) {
+        <span class="badge-dark">Demo · solo lectura</span>
+      }
+    </header>
+
+    @if (isDemo() && !auth.isLoggedIn()) {
+      <div class="demo-notice">
+        Estás usando la base de datos de demostración.
+        <button class="btn-link" (click)="ui.openAuth('register')">Crea una cuenta</button> para conectar las tuyas.
+      </div>
+    }
+
+    <div class="scroller" #scroller>
+      <div class="messages">
+        @if (loadingMessages()) {
+          <div class="center"><div class="spinner"></div></div>
+        } @else if (!messages().length) {
+          <div class="welcome">
+            <div class="logo"><app-icon name="sparkles" [size]="30" /></div>
+            <h2>¿Qué quieres saber de «{{ currentName() }}»?</h2>
+            <p>Pregunta en lenguaje natural. Ejecuto las consultas de lectura automáticamente y te pido confirmación antes de modificar datos.</p>
+            <div class="suggestions">
+              @for (s of suggestions(); track s) {
+                <button (click)="useSuggestion(s)">{{ s }}</button>
+              }
+            </div>
+          </div>
+        }
+
+        @for (m of messages(); track $index; let i = $index) {
+          @if (m.role === 'user') {
+            <div class="msg user"><div class="bubble">{{ m.content }}</div></div>
+          } @else {
+            <div class="msg assistant">
+              <div class="avatar"><app-icon name="sparkles" [size]="16" /></div>
+              <div class="body">
+                @if (m.content) {
+                  <div class="md" [innerHTML]="m.content | markdown"></div>
+                }
+
+                @if (m.sql) {
+                  <div class="sql-box" [class.open]="sqlOpen()[i]">
+                    <div class="sql-head">
+                      <button class="btn-link" (click)="toggleSql(i)"><app-icon name="code" [size]="14" /> {{ sqlOpen()[i] ? 'Ocultar SQL' : 'Ver SQL' }}</button>
+                      @if (m.result?.duration_ms !== undefined && m.sql_status === 'executed') {
+                        <span class="muted small">{{ m.result?.duration_ms }} ms</span>
+                      }
+                      <button class="icon-btn mini" (click)="copy(m.sql!)" title="Copiar SQL"><app-icon name="copy" [size]="14" /></button>
+                    </div>
+                    @if (sqlOpen()[i]) {
+                      <pre><code>{{ m.sql }}</code></pre>
+                    }
+                  </div>
+                }
+
+                @switch (m.sql_status) {
+                  @case ('executed') {
+                    @if (m.result; as r) {
+                      @if (m.chart && r.columns.length) {
+                        <div class="view-toggle">
+                          <button [class.active]="views()[i] === 'chart'" (click)="setView(i, 'chart')"><app-icon name="chart" [size]="14" /> Gráfico</button>
+                          <button [class.active]="views()[i] !== 'chart'" (click)="setView(i, 'table')"><app-icon name="table" [size]="14" /> Tabla</button>
+                        </div>
+                      }
+                      @if (m.chart && views()[i] === 'chart' && r.columns.length) {
+                        <app-result-chart [result]="r" [spec]="m.chart" />
+                      } @else {
+                        <app-result-table [result]="r" />
+                      }
+                    }
+                  }
+                  @case ('pending') {
+                    <div class="confirm">
+                      <div class="confirm-text">
+                        <app-icon name="alert" />
+                        <div>
+                          <strong>Esta sentencia modificará tu base de datos.</strong>
+                          <p>Revisa el SQL de arriba antes de continuar. Esta acción no se puede deshacer desde el chat.</p>
+                        </div>
+                      </div>
+                      <div class="confirm-actions">
+                        <button class="btn btn-secondary btn-sm" (click)="cancel(m, i)" [disabled]="busyMessage() === m.id">Cancelar</button>
+                        <button class="btn btn-danger btn-sm" (click)="execute(m, i)" [disabled]="busyMessage() === m.id">
+                          <app-icon name="play" [size]="14" /> {{ busyMessage() === m.id ? 'Ejecutando…' : 'Ejecutar' }}
+                        </button>
+                      </div>
+                    </div>
+                  }
+                  @case ('cancelled') {
+                    <p class="status muted"><app-icon name="x" [size]="14" /> Ejecución cancelada.</p>
+                  }
+                  @case ('error') {
+                    <div class="error-box"><app-icon name="alert" [size]="16" /> {{ m.error || 'Error al ejecutar la consulta.' }}</div>
+                  }
+                }
+              </div>
+            </div>
+          }
+        }
+
+        @if (sending()) {
+          <div class="msg assistant">
+            <div class="avatar"><app-icon name="sparkles" [size]="16" /></div>
+            <div class="body typing"><span></span><span></span><span></span></div>
+          </div>
+        }
+      </div>
+    </div>
+
+    <form class="composer" (ngSubmit)="send()">
+      <textarea #input name="draft" [(ngModel)]="draft" rows="1" placeholder="Pregunta algo sobre tus datos…  (Mayús+Intro para salto de línea)"
+                (keydown)="onKeydown($event)" (input)="autosize(input)" [disabled]="current() === null"></textarea>
+      <button class="send" type="submit" [disabled]="!draft.trim() || sending()" aria-label="Enviar"><app-icon name="send" /></button>
+    </form>
+  </main>
+
+  @if (sidebarOpen()) {
+    <div class="scrim" (click)="sidebarOpen.set(false)"></div>
+  }
+</div>
