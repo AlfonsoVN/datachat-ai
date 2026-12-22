@@ -29,7 +29,7 @@
 - 🔐 **Multiusuario:** cada usuario tiene sus conexiones y chats. Las contraseñas de las BD se guardan cifradas.
 - 🧾 **Auditoría:** panel de administración con todo el SQL ejecutado, usuarios y estadísticas.
 - 🛒 **Demo sin registro:** tres bases de ejemplo (tienda online, instituto y clínica) para probarlo al momento.
-- 📄 **Prueba con tus datos:** sube un CSV, un Excel o una base SQLite (máx. 5 MB) y hazle 3 preguntas, sin cuenta.
+- 📄 **Prueba con tus datos:** sube un CSV, un Excel o una base SQLite (máx. 5 MB) y hazle 3 preguntas al día, sin cuenta.
 
 ## Capturas
 
@@ -82,7 +82,7 @@ Conectar una IA a una base de datos real exige tomarse en serio qué puede ejecu
 | Acceso a datos de otros usuarios | Cada conexión, chat y mensaje se filtra por su propietario en todos los endpoints. |
 | Robo de credenciales | Las contraseñas de las BD se cifran con Fernet (`FIELD_ENCRYPTION_KEY`) y nunca se devuelven al cliente. |
 | Leer ficheros del servidor con SQLite | Las rutas SQLite se limitan a `SQLITE_ALLOWED_DIRS`. |
-| Ficheros subidos a la demo | Nunca se abren tal cual: sus tablas y filas se copian a una BD SQLite nueva (sin vistas, triggers ni expresiones del esquema original), de solo lectura, que caduca en 1 hora. Límites de tamaño, filas y descompresión (zip bombs), 3 preguntas por fichero y 6 subidas por hora e IP. |
+| Ficheros subidos a la demo | Nunca se abren tal cual: sus tablas y filas se copian a una BD SQLite nueva (sin vistas, triggers ni expresiones del esquema original), de solo lectura, que caduca en 1 hora. Límites de tamaño, filas y descompresión (zip bombs), 3 preguntas al día por persona (IP), suba los ficheros que suba, y 6 subidas por hora. Si se sube el mismo fichero, se reutiliza. |
 | XSS con datos de la BD o de la IA | Los resultados se pintan con plantillas de Angular. El Markdown escapa todo el HTML antes de dar formato. |
 | Abuso | Límite de peticiones para el chat, la demo y el login. JWT con rotación y lista negra al cerrar sesión. |
 | Consultas pesadas | Límite de filas (`SQL_MAX_ROWS`) y timeout (`SQL_TIMEOUT_SECONDS`). |
@@ -154,7 +154,7 @@ Todas las opciones están en `backend/.env` (ver [`.env.example`](backend/.env.e
 | `THROTTLE_CHAT` / `THROTTLE_DEMO` / `THROTTLE_AUTH` | `60/hour` / `20/hour` / `20/hour` | Límites de peticiones (por IP) |
 | `THROTTLE_DEMO_GLOBAL` | `500/day` | Tope total de preguntas a la demo, para proteger la cuota de Groq |
 | `DEMO_ONLY` | `False` | Modo demo pública: solo las bases de ejemplo y la subida de ficheros, sin registro ni conexiones |
-| `DEMO_UPLOAD_MAX_MB` / `DEMO_UPLOAD_QUESTIONS` / `DEMO_UPLOAD_TTL_MINUTES` | `5` / `3` / `60` | Ficheros subidos a la demo: tamaño máximo, preguntas por fichero y minutos hasta que se borran |
+| `DEMO_UPLOAD_MAX_MB` / `DEMO_UPLOAD_QUESTIONS` / `DEMO_UPLOAD_TTL_MINUTES` | `5` / `3` / `60` | Ficheros subidos a la demo: tamaño máximo, preguntas al día por persona y minutos hasta que se borran |
 | `THROTTLE_DEMO_UPLOAD` | `6/hour` | Subidas de ficheros a la demo (por IP) |
 | `FRONTEND_DIST` | — | Carpeta del build de Angular para servirlo desde Django (un solo contenedor) |
 | `NUM_PROXIES` | — | Proxies delante de la app (en Render, `1`), para limitar por la IP real |

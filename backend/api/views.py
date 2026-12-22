@@ -246,11 +246,17 @@ def demo_info(request):
         "tables": external_db.get_schema(demo.demo_target(key)),
         "datasets": [{"key": x.key, "name": x.name, "icon": x.icon, "description": x.description} for x in demo.DATASETS.values()],
         "upload": {"max_mb": settings.DEMO_UPLOAD_MAX_MB, "questions": settings.DEMO_UPLOAD_QUESTIONS,
+                   "questions_left": uploads.questions_left(_client_ident(request)),
                    "ttl_minutes": settings.DEMO_UPLOAD_TTL_MINUTES},
     })
 
 
 _UPLOAD_GONE = "Tu fichero ha caducado o ya no está disponible. Súbelo de nuevo."
+
+
+def _client_ident(request) -> str:
+    """IP del cliente, la misma que usan los límites de peticiones (respeta NUM_PROXIES)."""
+    return ScopedRateThrottle().get_ident(request)
 
 
 @api_view(["POST"])
@@ -270,7 +276,7 @@ def demo_upload(request):
     if file.size > max_bytes:
         return Response({"detail": f"El fichero supera el máximo de {settings.DEMO_UPLOAD_MAX_MB} MB."}, status=413)
     try:
-        info = uploads.store(file.read(), file.name or "datos.csv")
+        info = uploads.store(file.read(), file.name or "datos.csv", _client_ident(request))
         meta = uploads.get(info["token"])
         tables = external_db.get_schema(uploads.target(info["token"], meta))
     except uploads.UploadError as exc:
@@ -290,7 +296,7 @@ def demo_upload_info(request, token):
     if meta is None:
         return Response({"detail": _UPLOAD_GONE}, status=status.HTTP_404_NOT_FOUND)
     tables = external_db.get_schema(uploads.target(token, meta))
-    return Response({"token": token, **uploads.public_meta(token, meta), "tables": tables})
+    return Response({"token": token, **uploads.public_meta(meta, _client_ident(request)), "tables": tables})
 
 
 class DemoGlobalThrottle(SimpleRateThrottle):
@@ -327,11 +333,12 @@ def demo_ask(request):
         meta = uploads.get(token)
         if meta is None:
             return Response({"detail": _UPLOAD_GONE, "code": "upload_gone"}, status=status.HTTP_404_NOT_FOUND)
-        questions_left = uploads.take_question(token)
+        ident = _client_ident(request)
+        questions_left = uploads.take_question(ident)
         if questions_left is None:
             return Response({
-                "detail": f"Ya has usado las {settings.DEMO_UPLOAD_QUESTIONS} preguntas de este fichero. "
-                          "Instala el proyecto para usarlo sin límites con tus propias bases de datos.",
+                "detail": f"Ya has usado tus {settings.DEMO_UPLOAD_QUESTIONS} preguntas de hoy con ficheros propios. "
+                          "Puedes seguir con las bases de ejemplo o instalar el proyecto para usarlo sin límites.",
                 "code": "upload_exhausted",
             }, status=status.HTTP_403_FORBIDDEN)
         target, extra = uploads.target(token, meta), uploads.extra_info(meta)
@@ -342,7 +349,7 @@ def demo_ask(request):
         reply = assistant.answer(target, v["content"], v["history"], extra_info=extra, allow_write=False)
     except Exception:
         if token:
-            uploads.give_back_question(token)  # si falla la IA, la pregunta no cuenta
+            uploads.give_back_question(ident)  # si falla la IA, la pregunta no cuenta
         raise
     return Response({
         "role": "assistant", "content": reply.answer, "sql": reply.sql, "sql_kind": reply.sql_kind,

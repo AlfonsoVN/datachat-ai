@@ -3,12 +3,14 @@
 El fichero del usuario nunca se usa tal cual: se leen sus datos y se escriben en una BD
 SQLite nueva, solo con tablas, columnas y filas (sin vistas, triggers ni expresiones de su
 esquema). Esa BD vive en DEMO_UPLOAD_DIR durante DEMO_UPLOAD_TTL_MINUTES, se abre en modo
-solo lectura y admite DEMO_UPLOAD_QUESTIONS preguntas.
+solo lectura. Cada persona (IP) tiene DEMO_UPLOAD_QUESTIONS preguntas al día con
+sus ficheros, suba los que suba.
 """
 
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import re
 import secrets
@@ -335,14 +337,29 @@ def _meta_key(token: str) -> str:
     return f"demo_upload:{token}"
 
 
-def _questions_key(token: str) -> str:
-    return f"demo_upload_q:{token}"
+QUOTA_SECONDS = 24 * 3600
 
 
-def store(data: bytes, filename: str) -> dict:
-    """Convierte el fichero y lo guarda. Devuelve los metadatos públicos."""
+def _quota_key(ident: str) -> str:
+    return f"demo_upload_quota:{ident}"
+
+
+def _hash_key(ident: str, digest: str) -> str:
+    return f"demo_upload_hash:{ident}:{digest}"
+
+
+def store(data: bytes, filename: str, ident: str) -> dict:
+    """Convierte el fichero y lo guarda. Devuelve los metadatos públicos.
+
+    Si la misma persona vuelve a subir el mismo fichero, se reutiliza el que ya tenía.
+    """
     if len(data) > settings.DEMO_UPLOAD_MAX_MB * 1024 * 1024:
         raise UploadError(f"El fichero supera el máximo de {settings.DEMO_UPLOAD_MAX_MB} MB.")
+    digest = hashlib.sha256(data).hexdigest()
+    previous = cache.get(_hash_key(ident, digest))
+    if previous and (meta := get(previous)):
+        return {"token": previous, "reused": True, **public_meta(meta, ident)}
+
     tables = read_tables(data, filename)
     if not any(t.rows for t in tables):
         raise UploadError("El fichero no tiene filas de datos.")
@@ -354,8 +371,8 @@ def store(data: bytes, filename: str) -> dict:
     labels = [f"{t.name}.{c} = «{h}»" for t in tables for c, h in (t.labels or {}).items()]
     meta = {"name": name, "path": str(path), "expires_at": time.time() + _ttl_seconds(), "labels": "; ".join(labels)[:1500]}
     cache.set(_meta_key(token), meta, _ttl_seconds())
-    cache.set(_questions_key(token), settings.DEMO_UPLOAD_QUESTIONS, _ttl_seconds())
-    return {"token": token, **public_meta(token, meta)}
+    cache.set(_hash_key(ident, digest), token, _ttl_seconds())
+    return {"token": token, "reused": False, **public_meta(meta, ident)}
 
 
 def get(token: str) -> dict | None:
@@ -367,27 +384,41 @@ def get(token: str) -> dict | None:
     return meta
 
 
-def public_meta(token: str, meta: dict) -> dict:
+# --- Cupo de preguntas: por persona (IP) y día, no por fichero --------------------------
+
+
+def questions_left(ident: str) -> int:
+    return max(0, settings.DEMO_UPLOAD_QUESTIONS - cache.get(_quota_key(ident), 0))
+
+
+def public_meta(meta: dict, ident: str) -> dict:
     return {
         "name": meta["name"],
-        "questions_left": max(0, cache.get(_questions_key(token), 0)),
+        "questions_left": questions_left(ident),
         "max_questions": settings.DEMO_UPLOAD_QUESTIONS,
         "expires_in": max(0, int(meta["expires_at"] - time.time())),
     }
 
 
-def take_question(token: str) -> int | None:
-    """Gasta una pregunta. Devuelve las que quedan, o None si ya no quedaba ninguna."""
+def take_question(ident: str) -> int | None:
+    """Gasta una pregunta del cupo diario. Devuelve las que quedan, o None si no quedaba ninguna."""
+    key = _quota_key(ident)
+    cache.add(key, 0, QUOTA_SECONDS)  # el día empieza con la primera pregunta
     try:
-        left = cache.decr(_questions_key(token))
-    except ValueError:
+        used = cache.incr(key)
+    except ValueError:  # caducó justo entre add e incr
+        cache.add(key, 1, QUOTA_SECONDS)
+        used = 1
+    if used > settings.DEMO_UPLOAD_QUESTIONS:
+        cache.decr(key)
         return None
-    return left if left >= 0 else None
+    return settings.DEMO_UPLOAD_QUESTIONS - used
 
 
-def give_back_question(token: str) -> None:
+def give_back_question(ident: str) -> None:
     try:
-        cache.incr(_questions_key(token))
+        if cache.get(_quota_key(ident), 0) > 0:
+            cache.decr(_quota_key(ident))
     except ValueError:
         pass
 

@@ -269,6 +269,17 @@ class DemoUploadTests(TestCase):
         self.assertEqual((r.status_code, r.data["code"]), (403, "upload_exhausted"))
         self.assertEqual(self.client.get(f"/api/demo/upload/{token}/").data["questions_left"], 0)
 
+        # Volver a subir el mismo fichero (u otro distinto) no da más preguntas.
+        again = _upload(self.client, "d.csv", b"ciudad,n\nMadrid,2\nSevilla,1\n").data
+        self.assertEqual((again["token"], again["reused"], again["questions_left"]), (token, True, 0))
+        other = _upload(self.client, "e.csv", b"a,b\n1,2\n").data
+        self.assertEqual((other["reused"], other["questions_left"]), (False, 0))
+        r = self.client.post("/api/demo/ask/", {"content": "x", "upload": other["token"]}, format="json")
+        self.assertEqual(r.status_code, 403)
+        # Otra IP sí tiene su propio cupo.
+        r = self.client.post("/api/demo/ask/", {"content": "x", "upload": other["token"]}, format="json", REMOTE_ADDR="10.9.9.9")
+        self.assertEqual((r.status_code, r.data["questions_left"]), (200, 1))
+
         r = self.client.post("/api/demo/ask/", {"content": "x", "upload": "token-que-no-existe-123456"}, format="json")
         self.assertEqual((r.status_code, r.data["code"]), (404, "upload_gone"))
 

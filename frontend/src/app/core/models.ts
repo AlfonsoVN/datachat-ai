@@ -101,7 +101,7 @@ export interface DemoInfo {
   suggestions: string[];
   tables: SchemaTable[];
   datasets: DemoDataset[];
-  upload: { max_mb: number; questions: number; ttl_minutes: number };
+  upload: { max_mb: number; questions: number; questions_left: number; ttl_minutes: number };
 }
 
 export interface DemoUpload {
@@ -111,6 +111,8 @@ export interface DemoUpload {
   max_questions: number;
   expires_in: number;
   tables: SchemaTable[];
+  /** true si ya habías subido este mismo fichero. */
+  reused?: boolean;
 }
 
 /** Origen de los datos en la demo: una base de ejemplo o el fichero subido. */

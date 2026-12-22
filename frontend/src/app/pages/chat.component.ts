@@ -67,7 +67,7 @@ export class ChatComponent implements OnInit {
   datasets = signal<DemoDataset[]>(DEFAULT_DATASETS);
   demoSuggestions = signal<string[]>(DEMO_SUGGESTIONS);
   upload = signal<DemoUpload | null>(readStoredUpload());
-  uploadLimits = signal({ max_mb: 5, questions: 3, ttl_minutes: 60 });
+  uploadLimits = signal({ max_mb: 5, questions: 3, questions_left: 3, ttl_minutes: 60 });
   uploading = signal(false);
   dragOver = signal(false);
   readonly uploadAccept = UPLOAD_ACCEPT;
@@ -246,7 +246,8 @@ export class ChatComponent implements OnInit {
         this.schema.set(u.tables);
         this.schemaOpen.set(true);
         const n = u.tables.length;
-        this.ui.toast(`«${u.name}» importado: ${n} ${n === 1 ? 'tabla' : 'tablas'}.`);
+        this.uploadLimits.update((l) => ({ ...l, questions_left: u.questions_left }));
+        this.ui.toast(u.reused ? `Ya habías subido «${u.name}»: seguimos con él.` : `«${u.name}» importado: ${n} ${n === 1 ? 'tabla' : 'tablas'}.`);
         this.inputEl()?.nativeElement.focus();
       },
       error: (e) => {
@@ -270,6 +271,10 @@ export class ChatComponent implements OnInit {
     this.schema.set([]);
     this.resetView();
     if (message) this.ui.error(message);
+  }
+
+  tryExamples() {
+    this.selectConnection('demo:tienda');
   }
 
   private uploadGone(message: string | null) {
@@ -397,13 +402,19 @@ export class ChatComponent implements OnInit {
       this.chat.demoAsk(content, history, source).subscribe({
         next: (reply) => {
           const current = this.upload();
-          if (typeof reply.questions_left === 'number' && current) this.setUpload({ ...current, questions_left: reply.questions_left });
+          if (typeof reply.questions_left === 'number' && current) {
+            this.setUpload({ ...current, questions_left: reply.questions_left });
+            this.uploadLimits.update((l) => ({ ...l, questions_left: reply.questions_left as number }));
+          }
           this.receive([reply]);
         },
         error: (e) => {
           const code = e?.error?.code;
           const current = this.upload();
-          if (code === 'upload_exhausted' && current) this.setUpload({ ...current, questions_left: 0 });
+          if (code === 'upload_exhausted' && current) {
+            this.setUpload({ ...current, questions_left: 0 });
+            this.uploadLimits.update((l) => ({ ...l, questions_left: 0 }));
+          }
           if (code === 'upload_gone') {
             this.sending.set(false);
             this.uploadGone(apiError(e));
