@@ -21,6 +21,7 @@ Responde ÚNICAMENTE con un objeto JSON con esta forma:
 
 Reglas:
 - "answer": explicación en Markdown para alguien no técnico. No repitas el SQL dentro de "answer". Si vas a consultar datos, describe brevemente qué vas a buscar (el resultado se mostrará aparte).
+- Formato de "answer" cuando contestes sin consultar datos: empieza con una frase directa y, si la información tiene estructura, preséntala con Markdown cuidado. Usa una tabla Markdown para listados con varios atributos (por ejemplo, tablas del esquema: | Tabla | Columnas | Para qué sirve |), listas con viñetas para enumeraciones cortas, **negrita** para lo importante y `código` para nombres de tablas, columnas y valores. Puedes cerrar con una línea que sugiera una pregunta útil. Sin títulos grandes ni emojis.
 - "sql": UNA sola sentencia SQL válida en {dialect}, usando SOLO tablas y columnas que existan en el esquema. Usa null si no hace falta consultar datos (saludos, dudas conceptuales o preguntas sobre la estructura que puedas contestar con el esquema).
 - Al filtrar por columnas de texto usa EXACTAMENTE los valores que aparecen en [valores: ...] (respetando mayúsculas y acentos). Si no aparecen, prefiere comparaciones que no distingan mayúsculas.
 - Para leer datos usa SELECT con alias de columna legibles. Si pueden salir muchas filas y el usuario no pide otra cosa, añade un límite de 100 filas.

@@ -60,6 +60,8 @@ export class ChatComponent implements OnInit {
   sidebarOpen = signal(false);
   loadingMessages = signal(false);
   sending = signal(false);
+  copied = signal<number | null>(null);
+  private copiedTimer?: ReturnType<typeof setTimeout>;
   busyMessage = signal<number | null>(null);
   draft = '';
 
@@ -338,6 +340,26 @@ export class ChatComponent implements OnInit {
 
   copy(text: string) {
     navigator.clipboard.writeText(text).then(() => this.ui.toast('SQL copiado.', 'info', 2000));
+  }
+
+  /** Copia la respuesta con formato (HTML, para Word o Docs) y como texto plano. */
+  copyAnswer(el: HTMLElement, i: number) {
+    const plain = el.innerText.trim();
+    const done = () => {
+      this.copied.set(i);
+      clearTimeout(this.copiedTimer);
+      this.copiedTimer = setTimeout(() => this.copied.set(null), 1800);
+    };
+    const fallback = () => navigator.clipboard.writeText(plain).then(done, () => this.ui.toast('No se pudo copiar.', 'error'));
+    if (typeof ClipboardItem === 'undefined') {
+      fallback();
+      return;
+    }
+    const item = new ClipboardItem({
+      'text/html': new Blob([el.innerHTML], { type: 'text/html' }),
+      'text/plain': new Blob([plain], { type: 'text/plain' }),
+    });
+    navigator.clipboard.write([item]).then(done, fallback);
   }
 
   private scrollDown() {

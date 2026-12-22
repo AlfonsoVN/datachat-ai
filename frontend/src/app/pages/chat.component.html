@@ -99,7 +99,12 @@
               <div class="avatar"><app-icon name="sparkles" [size]="16" /></div>
               <div class="body">
                 @if (m.content) {
-                  <div class="md" [innerHTML]="m.content | markdown"></div>
+                  <div class="md" #md [innerHTML]="m.content | markdown"></div>
+                  <div class="msg-actions" [class.last]="$last">
+                    <button type="button" [class.done]="copied() === i" (click)="copyAnswer(md, i)" title="Copiar respuesta">
+                      <app-icon [name]="copied() === i ? 'check' : 'copy'" [size]="14" /> {{ copied() === i ? 'Copiado' : 'Copiar' }}
+                    </button>
+                  </div>
                 }
 
                 @if (m.sql) {
