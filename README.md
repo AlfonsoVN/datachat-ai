@@ -15,7 +15,7 @@
 
 **[▶ Probar la demo en vivo](https://datachat-ai-demo.onrender.com)** · sin registro: elige una base de ejemplo (tienda, instituto o clínica) o sube tu CSV, Excel o SQLite
 
-<img src="docs/screenshots/chat-grafico.png" alt="Chat de DataChat AI respondiendo cuántos clientes hay por ciudad con un gráfico de barras" width="900" />
+<img src="docs/screenshots/chat-grafico.png" alt="Chat de DataChat AI respondiendo qué categorías facturan más, con la explicación y un gráfico de barras" width="900" />
 
 </div>
 
@@ -33,13 +33,19 @@
 
 ## Capturas
 
-| Tabla de resultados | Confirmación antes de modificar datos |
+| Respuestas con tablas | Confirmación antes de modificar datos |
 |---|---|
-| ![Resultado en tabla](docs/screenshots/chat-tabla.png) | ![Confirmación de una sentencia UPDATE](docs/screenshots/confirmar-escritura.png) |
+| ![Respuesta con una tabla que describe las tablas de la base de datos de una clínica](docs/screenshots/chat-tabla.png) | ![Confirmación de una sentencia UPDATE antes de ejecutarla](docs/screenshots/confirmar-escritura.png) |
+
+| Prueba con tu propio CSV o Excel | Modo oscuro |
+|---|---|
+| ![Pregunta sobre un CSV de ventas de una cafetería subido en la demo](docs/screenshots/subir-archivo.png) | ![Chat en modo oscuro con un gráfico de clientes por ciudad](docs/screenshots/chat-oscuro.png) |
 
 | Inicio | Mis conexiones | Panel de administración |
 |---|---|---|
 | ![Inicio](docs/screenshots/home.png) | ![Conexiones](docs/screenshots/conexiones.png) | ![Admin](docs/screenshots/admin.png) |
+
+<p align="center"><b>Adaptada a móvil</b><br /><br /><img src="docs/screenshots/movil.png" alt="La aplicación en un móvil, en modo claro y en modo oscuro" width="560" /></p>
 
 ## Cómo funciona
 

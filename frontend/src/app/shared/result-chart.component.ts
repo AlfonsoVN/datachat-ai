@@ -2,6 +2,7 @@ import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestro
 import Chart from 'chart.js/auto';
 import { ChartSpec, QueryResult } from '../core/models';
 import { ThemeService } from '../core/theme.service';
+import { formatNumber } from './format';
 
 // Paleta categórica validada (CVD + contraste) en modo día y noche.
 const SERIES = ['#9887ef', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#338ced'];
@@ -49,7 +50,7 @@ export class ResultChartComponent implements AfterViewInit, OnDestroy {
     const values = rows.map((r) => (typeof r[yi] === 'number' ? (r[yi] as number) : 0));
     // Más de 6 sectores no se leen en un donut: se pasa a barras.
     const type = spec.type === 'pie' && rows.length > 6 ? 'bar' : spec.type;
-    const fmt = (v: number) => v.toLocaleString('es-ES', { maximumFractionDigits: 2 });
+    const fmt = (v: number) => formatNumber(v, 2);
 
     Chart.defaults.font.family = "'Roboto', sans-serif";
     Chart.defaults.color = TEXT;

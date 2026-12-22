@@ -27,7 +27,7 @@ import { IconComponent } from '../shared/icon.component';
             }
           </div>
         </div>
-        <img class="preview" src="chat-preview.png" width="920" height="528" alt="Vista del chat de DataChat AI con un gráfico de clientes por ciudad" />
+        <img class="preview" src="chat-preview.png" width="1380" height="844" alt="Vista del chat de DataChat AI con un gráfico de clientes por ciudad" />
       </header>
 
       <section class="steps">

@@ -1,0 +1,26 @@
+# Mantiene despierta la demo de Render (plan gratuito): Render la duerme tras
+# 15 minutos sin visitas y la primera visita tarda ~1 minuto en arrancarla.
+# Un servicio encendido todo el mes (~744 h) cabe en las 750 h gratuitas.
+# Nota: GitHub desactiva los workflows programados tras 60 días sin actividad
+# en el repositorio; se reactivan desde la pestaña Actions.
+name: Keep-alive demo
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping /api/health/
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS --max-time 90 https://datachat-ai-demo.onrender.com/api/health/; then exit 0; fi
+            sleep 20
+          done
+          echo "La demo no responde" && exit 1

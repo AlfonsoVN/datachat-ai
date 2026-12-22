@@ -1,8 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { QueryResult } from '../core/models';
+import { formatNumber } from './format';
 import { IconComponent } from './icon.component';
 
 const PAGE = 50;
+
+const RAW_NUMBER_COLUMN = /(^|_)(id|year|anio|ano|año|codigo|cod|code|cp|telefono|tel|phone|zip)(_|$)/i;
 
 @Component({
   selector: 'app-result-table',
@@ -24,7 +27,7 @@ const PAGE = 50;
             @for (row of visibleRows(); track $index) {
               <tr>
                 @for (cell of row; track $index) {
-                  <td [class.null]="cell === null" [class.num]="isNum(cell)">{{ format(cell) }}</td>
+                  <td [class.null]="cell === null" [class.num]="isNum(cell)">{{ format(cell, result().columns[$index]) }}</td>
                 }
               </tr>
             } @empty {
@@ -80,9 +83,13 @@ export class ResultTableComponent {
     return typeof v === 'number';
   }
 
-  format(v: unknown): string {
+  format(v: unknown, column = ''): string {
     if (v === null || v === undefined) return 'NULL';
-    if (typeof v === 'number') return Number.isInteger(v) ? v.toLocaleString('es-ES') : v.toLocaleString('es-ES', { maximumFractionDigits: 4 });
+    if (typeof v === 'number') {
+      // Años, ids, códigos o teléfonos se muestran tal cual (2026, no 2.026).
+      if (Number.isInteger(v) && RAW_NUMBER_COLUMN.test(column)) return String(v);
+      return formatNumber(v, Number.isInteger(v) ? 0 : 4);
+    }
     if (typeof v === 'boolean') return v ? 'true' : 'false';
     return String(v);
   }
