@@ -20,6 +20,17 @@
 .upload-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .upload-meta strong { color: var(--text); font-size: 13.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .upload-meta span { color: var(--text-muted); font-size: 12px; }
+/* Demo pública: la conexión real existe, pero solo en la versión instalada. */
+.locked-conn {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border-radius: 10px; cursor: pointer; text-align: left;
+  background: transparent; border: 1px dashed rgba(138,131,244,.45); color: var(--text-soft); font: inherit; transition: .15s;
+}
+.locked-conn:hover { background: rgba(138,131,244,.08); border-style: solid; }
+.locked-conn .lock { display: inline-grid; place-items: center; flex-shrink: 0; width: 30px; height: 30px; border-radius: 9px; background: rgba(138,131,244,.15); color: var(--accent); }
+.locked-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.locked-meta strong { color: var(--text); font-size: 13.5px; font-weight: 500; }
+.locked-meta span { color: var(--text-muted); font-size: 11.5px; }
+.locked-tag { flex-shrink: 0; font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: var(--gradient); color: #fff; }
 .add-conn { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); font-size: 13px; text-decoration: none; margin: -2px 0 4px 2px; }
 .add-conn:hover { text-decoration: underline; }
 .new-chat {
@@ -59,6 +70,14 @@
 .badge-dark.out { background: rgba(229, 82, 93, .15); color: var(--danger-ink); }
 .burger { display: none; color: var(--text); }
 .demo-notice { padding: 9px 24px; background: rgba(138, 131, 244, .12); color: var(--text-soft); font-size: 14px; }
+.demo-strip { display: flex; align-items: center; gap: 12px; }
+.demo-chip { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600;
+             background: var(--ok-bg); color: var(--ok-ink); }
+.demo-text { flex: 1; min-width: 0; }
+.demo-cta { flex-shrink: 0; border: 0; cursor: pointer; padding: 6px 12px; border-radius: 8px; background: var(--gradient); color: #fff;
+            font: 600 13px 'Roboto', sans-serif; box-shadow: 0 4px 12px rgba(110,142,251,.3); transition: filter .15s, transform .15s; }
+.demo-cta:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.welcome .install-hint { margin: 14px auto 0; font-size: 13px; }
 
 .scroller { flex: 1; overflow-y: auto; }
 .messages { max-width: 920px; margin: 0 auto; padding: 28px 24px 12px; display: flex; flex-direction: column; gap: 22px; }
@@ -203,6 +222,9 @@
   .chat-header { padding: 10px 12px; gap: 8px; }
   .chat-header .db-icon, .wide-only { display: none; }
   .demo-notice { padding: 7px 14px; font-size: 13px; line-height: 1.45; }
+  .demo-strip { gap: 8px; }
+  .demo-chip { display: none; }
+  .demo-cta { padding: 5px 10px; font-size: 12.5px; }
   .messages { padding: 18px 14px 10px; gap: 18px; }
   .msg { gap: 0; }
   .msg.assistant .avatar { display: none; }

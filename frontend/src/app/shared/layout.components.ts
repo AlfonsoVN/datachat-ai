@@ -135,6 +135,122 @@ export class AuthModalComponent {
   }
 }
 
+// --- Modal «Conecta tu propia base de datos» (demo pública) -----------------------
+
+@Component({
+  selector: 'app-install-modal',
+  standalone: true,
+  imports: [IconComponent],
+  template: `
+    @if (ui.installModal()) {
+      <div class="overlay" (click)="close()">
+        <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="install-title">
+          <button class="icon-btn close" (click)="close()" aria-label="Cerrar"><app-icon name="x" /></button>
+
+          <div class="head">
+            <span class="logo"><app-icon name="database" [size]="26" /></span>
+            <div>
+              <h2 id="install-title">Conecta tu propia base de datos</h2>
+              <p>Instalado en tu equipo, DataChat AI se conecta directamente a tus bases de datos reales, sin límite de preguntas.</p>
+            </div>
+          </div>
+
+          <div class="engines">
+            <span class="badge mysql">MySQL / MariaDB</span>
+            <span class="badge postgresql">PostgreSQL</span>
+            <span class="badge sqlite">SQLite</span>
+          </div>
+
+          <div class="why">
+            <app-icon name="shield" [size]="20" />
+            <div>
+              <strong>¿Por qué no desde esta web?</strong>
+              <span>Por seguridad, la demo pública nunca pide credenciales de bases de datos reales. Al instalarla, todo se queda en tu equipo y las contraseñas se guardan cifradas.</span>
+            </div>
+          </div>
+
+          <ol class="steps">
+            <li>
+              <span class="num">1</span>
+              <div>
+                <strong>Descarga el código</strong>
+                <div class="cmd"><code>{{ cloneCmd() }}</code>
+                  <button class="icon-btn mini" (click)="copy(cloneCmd())" title="Copiar"><app-icon name="copy" [size]="14" /></button>
+                </div>
+              </div>
+            </li>
+            <li>
+              <span class="num">2</span>
+              <div>
+                <strong>Arráncalo con un comando</strong>
+                <div class="cmd"><code>{{ startCmd }}</code>
+                  <button class="icon-btn mini" (click)="copy(startCmd)" title="Copiar"><app-icon name="copy" [size]="14" /></button>
+                </div>
+                <small>En Windows. Solo te pide tu clave gratuita de Groq. En Mac o Linux, sigue la guía del README.</small>
+              </div>
+            </li>
+            <li>
+              <span class="num">3</span>
+              <div>
+                <strong>Añade tu conexión y pregunta</strong>
+                <small>Crea tu cuenta, ve a <em>Mis conexiones</em> y empieza a hablar con tus datos.</small>
+              </div>
+            </li>
+          </ol>
+
+          <div class="actions">
+            <button class="btn btn-secondary" (click)="close()">Seguir con la demo</button>
+            <a class="btn btn-primary" [href]="config.repoUrl() + '#puesta-en-marcha'" target="_blank" rel="noopener"><app-icon name="code" [size]="16" /> Ver guía en GitHub</a>
+          </div>
+        </div>
+      </div>
+    }
+  `,
+  styles: `
+    .modal { position: relative; width: min(560px, 94vw); }
+    .close { position: absolute; top: 14px; right: 14px; }
+    .head { display: flex; gap: 16px; align-items: flex-start; padding-right: 28px; }
+    .head h2 { margin: 2px 0 6px; }
+    .head p { margin: 0; color: var(--ink-soft); line-height: 1.55; }
+    .logo { display: inline-grid; place-items: center; flex-shrink: 0; width: 52px; height: 52px; border-radius: 15px; background: var(--gradient); color: #fff;
+            box-shadow: 0 10px 24px rgba(110, 142, 251, .35); }
+    .engines { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 0 68px; }
+    .why { display: flex; gap: 12px; margin: 20px 0; padding: 14px 16px; border-radius: 12px; background: var(--ok-bg); color: var(--ok-ink); }
+    .why div { display: flex; flex-direction: column; gap: 3px; font-size: 14px; line-height: 1.5; }
+    .why span { color: var(--ink-soft); }
+    .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+    .steps li { display: flex; gap: 12px; }
+    .steps li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+    .steps strong { font-size: 15px; }
+    .steps small { color: var(--ink-muted); font-size: 13px; line-height: 1.5; }
+    .num { display: inline-grid; place-items: center; flex-shrink: 0; width: 26px; height: 26px; border-radius: 8px; background: var(--accent-soft);
+           color: var(--accent-strong); font-weight: 700; font-size: 13px; }
+    .cmd { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 12px; border-radius: 9px; background: var(--light-2); }
+    .cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font-size: 12.5px; color: var(--ink); }
+    .icon-btn.mini { width: 28px; height: 28px; color: var(--ink-muted); }
+    .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; flex-wrap: wrap; }
+    @media (max-width: 520px) {
+      .head { flex-direction: column; gap: 12px; }
+      .engines { margin-left: 0; }
+      .actions .btn { flex: 1; justify-content: center; }
+    }
+  `,
+})
+export class InstallModalComponent {
+  ui = inject(UiService);
+  config = inject(ConfigService);
+  cloneCmd = () => `git clone ${this.config.repoUrl()}.git`;
+  readonly startCmd = 'cd datachat-ai; .\\iniciar.ps1';
+
+  close() {
+    this.ui.installModal.set(false);
+  }
+
+  copy(text: string) {
+    navigator.clipboard.writeText(text).then(() => this.ui.toast('Copiado.', 'info', 2000));
+  }
+}
+
 // --- Navbar --------------------------------------------------------------------
 
 @Component({

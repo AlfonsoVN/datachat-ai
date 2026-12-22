@@ -31,6 +31,8 @@ export interface Toast {
 export class UiService {
   readonly toasts = signal<Toast[]>([]);
   readonly authModal = signal<'login' | 'register' | null>(null);
+  /** Modal «Conecta tu propia base de datos» (demo pública → versión instalada). */
+  readonly installModal = signal(false);
   /** Ruta a la que ir tras iniciar sesión (si se abrió el modal desde un guard). */
   redirectAfterLogin: string | null = null;
   private seq = 0;
@@ -55,6 +57,10 @@ export class UiService {
     if (this.config.demoOnly()) return; // la demo pública no tiene cuentas
     this.redirectAfterLogin = redirect;
     this.authModal.set(mode);
+  }
+
+  openInstall(): void {
+    this.installModal.set(true);
   }
 }
 

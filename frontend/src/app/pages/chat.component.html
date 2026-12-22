@@ -30,6 +30,16 @@
         <button class="icon-btn mini" (click)="changeFile()" title="Subir otro fichero"><app-icon name="refresh" [size]="14" /></button>
       </div>
     }
+    @if (config.demoOnly()) {
+      <button class="locked-conn" (click)="ui.openInstall()">
+        <span class="lock"><app-icon name="lock" [size]="15" /></span>
+        <span class="locked-meta">
+          <strong>Tu base de datos real</strong>
+          <span>MySQL · PostgreSQL · SQLite</span>
+        </span>
+        <span class="locked-tag">Al instalarla</span>
+      </button>
+    }
     @if (auth.isLoggedIn()) {
       <a class="add-conn" routerLink="/connections/new"><app-icon name="plus" [size]="14" /> Añadir conexión</a>
     }
@@ -86,9 +96,10 @@
     </header>
 
     @if (config.demoOnly()) {
-      <div class="demo-notice">
-        Demo pública de solo lectura: elige una base de ejemplo o sube tu propio fichero.
-        <a class="btn-link" [href]="config.repoUrl()" target="_blank" rel="noopener">Instala el proyecto</a> para conectar tus propias bases de datos.
+      <div class="demo-notice demo-strip">
+        <span class="demo-chip"><app-icon name="shield" [size]="13" /> Demo segura</span>
+        <span class="demo-text">Aquí usas datos de ejemplo o un fichero temporal.<span class="wide-only"> Instalada, se conecta a tus bases de datos reales.</span></span>
+        <button class="demo-cta" (click)="ui.openInstall()">Usarla con mis datos <span aria-hidden="true">→</span></button>
       </div>
     } @else if (isDemo() && !auth.isLoggedIn()) {
       <div class="demo-notice">
@@ -105,7 +116,7 @@
           <div class="welcome">
             <div class="logo"><app-icon name="upload" [size]="30" /></div>
             <h2>Prueba con tus propios datos</h2>
-            <p>Sube un CSV, un Excel o una base SQLite y pregúntale lo que quieras en español.
+            <p>Sube un CSV, un Excel o una base SQLite y pregúntale lo que quieras en tu idioma.
               @if (uploadLimits().questions_left > 0) {
                 Te quedan <strong>{{ uploadLimits().questions_left }} de {{ uploadLimits().questions }}</strong> preguntas hoy.
               } @else {
@@ -129,6 +140,9 @@
               <span>Tu fichero se convierte en una base temporal de <strong>solo lectura</strong> y se borra en {{ uploadLimits().ttl_minutes }} minutos.
               Para responderte, la estructura, algunos valores y los resultados se envían a la IA (Groq): no subas datos personales ni confidenciales.</span>
             </p>
+            @if (config.demoOnly()) {
+              <p class="install-hint">¿Prefieres consultar tu base de datos directamente, sin copias? <button class="btn-link" (click)="ui.openInstall()">Así se instala →</button></p>
+            }
           </div>
         } @else if (!messages().length) {
           <div class="welcome">
@@ -233,8 +247,8 @@
         <span>Has usado tus {{ upload()?.max_questions }} preguntas de hoy con ficheros propios.</span>
         <button class="btn-link" (click)="tryExamples()">Sigue con las bases de ejemplo</button>
         <span class="muted">o</span>
-        <a class="btn-link" [href]="config.repoUrl()" target="_blank" rel="noopener">instala el proyecto</a>
-        <span class="muted">para usarlo sin límites.</span>
+        <button class="btn-link" (click)="ui.openInstall()">instálalo</button>
+        <span class="muted">para usarlo sin límites con tus bases de datos reales.</span>
       </div>
     }
     <form class="composer" (ngSubmit)="send()">

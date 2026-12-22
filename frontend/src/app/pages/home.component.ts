@@ -15,11 +15,11 @@ import { IconComponent } from '../shared/icon.component';
         <div class="hero-text">
           <span class="pill"><app-icon name="sparkles" [size]="14" /> IA gratuita · Groq</span>
           <h1>Habla con tus bases de datos</h1>
-          <p>Pregunta en español y DataChat AI escribe el SQL, lo ejecuta de forma segura y te responde con datos, tablas y gráficos.</p>
+          <p>Pregunta con tus propias palabras, en cualquier idioma, y DataChat AI escribe el SQL, lo ejecuta de forma segura y te responde con datos, tablas y gráficos.</p>
           <div class="hero-actions">
             <a class="btn btn-light" routerLink="/chat/demo"><app-icon name="play" [size]="16" /> Probar la demo</a>
             @if (config.demoOnly()) {
-              <a class="btn btn-outline" [href]="config.repoUrl()" target="_blank" rel="noopener"><app-icon name="code" [size]="16" /> Código en GitHub</a>
+              <button class="btn btn-outline" (click)="ui.openInstall()"><app-icon name="database" [size]="16" /> Usar con mi base de datos</button>
             } @else if (auth.isLoggedIn()) {
               <a class="btn btn-outline" routerLink="/connections/new"><app-icon name="plus" [size]="16" /> Añadir mi base de datos</a>
             } @else {
@@ -65,12 +65,35 @@ import { IconComponent } from '../shared/icon.component';
       </section>
 
       @if (config.demoOnly()) {
-        <section class="cta card">
-          <h2>¿Quieres usarlo con tus bases de datos?</h2>
-          <p>Esta es una demo pública de solo lectura. El proyecto es open source: instálalo en tu equipo y conecta MySQL, PostgreSQL o SQLite.</p>
-          <div class="hero-actions center">
-            <a class="btn btn-primary" [href]="config.repoUrl()" target="_blank" rel="noopener">Ver el código e instrucciones</a>
-            <a class="btn btn-secondary" routerLink="/chat/demo">Probar la demo</a>
+        <section class="versions">
+          <h2>Pruébalo aquí, úsalo con tus datos</h2>
+          <p class="lead">
+            <app-icon name="shield" [size]="16" />
+            Por seguridad, esta demo pública nunca pide credenciales de bases de datos reales. Para eso está la versión instalada.
+          </p>
+          <div class="compare">
+            <div class="card plan">
+              <span class="tag">Esta web</span>
+              <h3>Demo online</h3>
+              <ul>
+                <li><app-icon name="check" [size]="16" /> 3 bases de datos de ejemplo</li>
+                <li><app-icon name="check" [size]="16" /> Sube un CSV, Excel o SQLite (copia temporal de 1 hora)</li>
+                <li><app-icon name="check" [size]="16" /> Sin registro</li>
+                <li class="off"><app-icon name="x" [size]="16" /> 3 preguntas al día con tus ficheros</li>
+              </ul>
+              <a class="btn btn-secondary" routerLink="/chat/demo"><app-icon name="play" [size]="16" /> Probar la demo</a>
+            </div>
+            <div class="card plan featured">
+              <span class="tag">Gratis · open source</span>
+              <h3>Instalada en tu equipo</h3>
+              <ul>
+                <li><app-icon name="check" [size]="16" /> <strong>Conexión directa a tus bases reales</strong>: MySQL, PostgreSQL, SQLite</li>
+                <li><app-icon name="check" [size]="16" /> Sin límite de preguntas</li>
+                <li><app-icon name="check" [size]="16" /> Contraseñas cifradas, todo se queda en tu equipo</li>
+                <li><app-icon name="check" [size]="16" /> Historial, usuarios y auditoría de consultas</li>
+              </ul>
+              <button class="btn btn-primary" (click)="ui.openInstall()"><app-icon name="database" [size]="16" /> Cómo instalarla</button>
+            </div>
           </div>
         </section>
       } @else if (!auth.isLoggedIn() && auth.ready()) {
@@ -109,10 +132,26 @@ import { IconComponent } from '../shared/icon.component';
     .feature:hover { transform: translateY(-6px); box-shadow: 0 18px 40px rgba(110, 90, 200, .18); }
     .ic { display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: var(--accent-soft); color: var(--accent-strong); }
     .cta { text-align: center; padding: 44px 24px; }
+    .lead { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 640px; margin: -12px auto 28px; text-align: center;
+            color: var(--ink-soft); font-size: 15.5px; line-height: 1.5; }
+    .lead app-icon { color: var(--ok-ink); }
+    .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; max-width: 900px; margin: 0 auto; }
+    .plan { position: relative; display: flex; flex-direction: column; padding: 28px; }
+    .plan h3 { margin: 10px 0 16px; font-size: 21px; }
+    .plan ul { list-style: none; margin: 0 0 24px; padding: 0; display: flex; flex-direction: column; gap: 11px; flex: 1; }
+    .plan li { display: flex; gap: 10px; align-items: flex-start; color: var(--ink-soft); line-height: 1.45; }
+    .plan li app-icon { margin-top: 2px; color: var(--ok-ink); }
+    .plan li.off app-icon { color: var(--ink-muted); }
+    .plan li strong { color: var(--ink); font-weight: 600; }
+    .plan .btn { align-self: flex-start; }
+    .tag { align-self: flex-start; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--light-2); color: var(--ink-soft); }
+    .featured { border: 2px solid transparent; background: linear-gradient(var(--card), var(--card)) padding-box, var(--gradient) border-box;
+                box-shadow: 0 18px 40px rgba(110, 90, 200, .18); }
+    .featured .tag { background: var(--gradient); color: #fff; }
     .cta p { color: var(--ink-soft); font-size: 17px; }
     @media (max-width: 860px) {
       .hero { grid-template-columns: 1fr; padding: 32px 24px; }
-      .grid { grid-template-columns: 1fr; }
+      .grid, .compare { grid-template-columns: 1fr; }
     }
   `,
 })
@@ -125,11 +164,11 @@ export class HomeComponent {
   steps = [
     { title: 'Conecta tu base de datos', text: 'Añade los datos de conexión y compruébala con un clic. También puedes probar con nuestra tienda de demostración.' },
     { title: 'Pregunta en lenguaje natural', text: '"¿Qué productos se vendieron más el último mes?" La IA genera el SQL a partir de tu esquema real.' },
-    { title: 'Obtén la respuesta', text: 'Ves el resultado en una tabla o un gráfico, una explicación en español y el SQL usado.' },
+    { title: 'Obtén la respuesta', text: 'Ves el resultado en una tabla o un gráfico, una explicación en tu idioma y el SQL usado.' },
   ];
 
   go(path: string) {
-    if (this.config.demoOnly()) window.open(this.config.repoUrl(), '_blank', 'noopener');
+    if (this.config.demoOnly()) this.ui.openInstall();
     else if (this.auth.isLoggedIn()) this.router.navigateByUrl(path);
     else this.ui.openAuth('login', path);
   }
