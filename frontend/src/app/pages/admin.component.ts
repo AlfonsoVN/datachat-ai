@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { forkJoin } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../core/auth.service';
 import { AdminStats, AdminUser, QueryLog, apiError } from '../core/models';
@@ -26,11 +27,18 @@ interface UserForm {
     <div class="page">
       <div class="page-header">
         <div><h1>Panel de administración</h1><p>Usuarios y auditoría del SQL ejecutado.</p></div>
-        <button class="btn btn-secondary" (click)="load()"><app-icon name="refresh" [size]="16" /> Actualizar</button>
+        <button class="btn btn-secondary refresh-btn" [class.done]="refreshState() === 'done'" [class.spinning]="refreshState() === 'loading'"
+          [disabled]="refreshState() === 'loading'" (click)="refresh()" aria-live="polite">
+          @if (refreshState() === 'done') {
+            <app-icon name="check" [size]="16" /> Actualizado
+          } @else {
+            <app-icon name="refresh" [size]="16" /> {{ refreshState() === 'loading' ? 'Actualizando…' : 'Actualizar' }}
+          }
+        </button>
       </div>
 
       @if (stats(); as s) {
-        <div class="stats">
+        <div class="stats" [class.flash]="flash()">
           <div class="card stat"><span>Usuarios</span><strong>{{ s.users }}</strong></div>
           <div class="card stat"><span>Conexiones</span><strong>{{ s.connections }}</strong></div>
           <div class="card stat"><span>Chats</span><strong>{{ s.conversations }}</strong></div>
@@ -148,6 +156,17 @@ interface UserForm {
     }
   `,
   styles: `
+    .refresh-btn { min-width: 138px; justify-content: center; transition: background .25s, color .25s, border-color .25s; }
+    .refresh-btn.spinning app-icon { animation: spin .8s linear infinite; }
+    .refresh-btn.done { background: var(--ok-bg); border-color: var(--ok-ink); color: var(--ok-ink); }
+    .refresh-btn.done app-icon { animation: pop .35s ease-out; }
+    .stats.flash .stat strong { animation: pulse .6s ease-out; }
+    .stats.flash .stat { animation: glow .9s ease-out; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pop { 0% { transform: scale(.3); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+    @keyframes pulse { 0% { transform: scale(1); } 40% { transform: scale(1.12); color: var(--accent); } 100% { transform: scale(1); } }
+    @keyframes glow { 0% { box-shadow: 0 0 0 0 var(--accent-soft); } 30% { box-shadow: 0 0 0 4px var(--accent-soft); } 100% { box-shadow: 0 0 0 0 transparent; } }
+    @media (prefers-reduced-motion: reduce) { .refresh-btn app-icon, .stats.flash .stat, .stats.flash .stat strong { animation: none !important; } }
     .stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-bottom: 28px; }
     .stat { padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
     .stat span { color: var(--ink-muted); font-size: 13px; }
@@ -190,7 +209,7 @@ interface UserForm {
     }
   `,
 })
-export class AdminComponent implements OnInit {
+export class AdminComponent implements OnInit, OnDestroy {
   private api = inject(AdminService);
   private ui = inject(UiService);
   auth = inject(AuthService);
@@ -201,6 +220,9 @@ export class AdminComponent implements OnInit {
   logs = signal<QueryLog[]>([]);
   editing = signal<UserForm | null>(null);
   formError = signal('');
+  refreshState = signal<'idle' | 'loading' | 'done'>('idle');
+  flash = signal(false);
+  private timers: ReturnType<typeof setTimeout>[] = [];
 
   logFilters = [
     { value: 'all', label: 'Todas' },
@@ -235,10 +257,52 @@ export class AdminComponent implements OnInit {
     this.load();
   }
 
+  ngOnDestroy() {
+    this.timers.forEach(clearTimeout);
+  }
+
   load() {
-    this.api.stats().subscribe({ next: (s) => this.stats.set(s), error: (e) => this.ui.error(apiError(e)) });
-    this.api.users().subscribe({ next: (u) => this.users.set(u), error: (e) => this.ui.error(apiError(e)) });
-    this.api.queryLogs().subscribe({ next: (l) => this.logs.set(l), error: (e) => this.ui.error(apiError(e)) });
+    forkJoin([this.api.stats(), this.api.users(), this.api.queryLogs()]).subscribe({
+      next: ([s, u, l]) => {
+        this.stats.set(s);
+        this.users.set(u);
+        this.logs.set(l);
+      },
+      error: (e) => this.ui.error(apiError(e)),
+    });
+  }
+
+  refresh() {
+    if (this.refreshState() === 'loading') return;
+    this.timers.forEach(clearTimeout);
+    this.refreshState.set('loading');
+    this.flash.set(false);
+    const started = Date.now();
+    const finish = (ok: boolean) => {
+      // Mínimo ~500 ms de giro para que se perciba aunque la respuesta sea instantánea.
+      const wait = Math.max(0, 500 - (Date.now() - started));
+      this.timers.push(setTimeout(() => {
+        if (!ok) return this.refreshState.set('idle');
+        this.refreshState.set('done');
+        this.flash.set(true);
+        const hora = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        this.ui.toast(`Datos actualizados a las ${hora}.`);
+        this.timers.push(setTimeout(() => this.flash.set(false), 900));
+        this.timers.push(setTimeout(() => this.refreshState.set('idle'), 2000));
+      }, wait));
+    };
+    forkJoin([this.api.stats(), this.api.users(), this.api.queryLogs()]).subscribe({
+      next: ([s, u, l]) => {
+        this.stats.set(s);
+        this.users.set(u);
+        this.logs.set(l);
+        finish(true);
+      },
+      error: (e) => {
+        this.ui.error(apiError(e));
+        finish(false);
+      },
+    });
   }
 
   openUser(u?: AdminUser) {
