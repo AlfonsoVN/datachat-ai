@@ -4,7 +4,7 @@
 
 # DataChat AI
 
-**Habla con tus bases de datos en español.** Conecta MySQL, PostgreSQL o SQLite, pregunta en lenguaje natural y la IA escribe el SQL, lo ejecuta de forma segura y te responde con datos, tablas y gráficos.
+**Habla con tus bases de datos en tu idioma.** Conecta MySQL, PostgreSQL o SQLite, pregunta en lenguaje natural y la IA escribe el SQL, lo ejecuta de forma segura y te responde con datos, tablas y gráficos.
 
 [![CI](https://github.com/AlfonsoVN/datachat-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/AlfonsoVN/datachat-ai/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
@@ -21,7 +21,7 @@
 
 ## Qué hace
 
-- 💬 **Preguntas en lenguaje natural:** "¿Qué 5 categorías facturan más?", "¿y de esas, cuál vende más unidades?". Entiende el contexto de la conversación.
+- 💬 **Preguntas en lenguaje natural:** "¿Qué 5 categorías facturan más?", "¿y de esas, cuál vende más unidades?". Entiende el contexto de la conversación y **responde en el idioma de la pregunta** (español, inglés, francés…).
 - 🧠 **SQL a partir de tu esquema real:** tablas, columnas, claves foráneas e incluso los valores de las columnas tipo estado o categoría, para que los filtros acierten (`'entregado'` y no `'Entregado'`).
 - 🔁 **Se corrige sola:** si una consulta falla, la IA recibe el error y la reescribe.
 - 📊 **Respuestas útiles:** una explicación con las cifras concretas, la tabla de resultados (exportable a CSV), un gráfico cuando tiene sentido y el SQL utilizado.

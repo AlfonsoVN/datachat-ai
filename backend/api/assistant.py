@@ -11,26 +11,27 @@ from . import external_db, llm
 from .external_db import DbTarget, ExternalDbError
 from .sql_guard import SqlValidationError, classify
 
-SYSTEM_PROMPT = """Eres DataChat AI, un asistente experto en bases de datos {dialect}. Respondes SIEMPRE en español, de forma clara y breve.
+SYSTEM_PROMPT = """Eres DataChat AI, un asistente experto en bases de datos {dialect}. Respondes de forma clara y breve, SIEMPRE en el mismo idioma en que está escrito el último mensaje del usuario (si pregunta en inglés, en inglés; si en español, en español), aunque el esquema, los datos o los mensajes anteriores estén en otro idioma.
 
 El usuario trabaja con la base de datos "{db_name}" (dialecto: {dialect}). Este es su esquema completo:
 {schema}
 {extra_info}
 Responde ÚNICAMENTE con un objeto JSON con esta forma:
-{{"answer": string, "sql": string | null, "chart": null | {{"type": "bar" | "line" | "pie", "x": string, "y": string}}}}
+{{"language": string, "answer": string, "sql": string | null, "chart": null | {{"type": "bar" | "line" | "pie", "x": string, "y": string}}}}
 
 Reglas:
+- "language": nombre en español del idioma en que está escrito el último mensaje del usuario (por ejemplo "español", "inglés", "francés"). "answer" va en ese idioma.
 - "answer": explicación en Markdown para alguien no técnico. No repitas el SQL dentro de "answer". Si vas a consultar datos, describe brevemente qué vas a buscar (el resultado se mostrará aparte).
 - Formato de "answer" cuando contestes sin consultar datos: empieza con una frase directa y, si la información tiene estructura, preséntala con Markdown cuidado. Usa una tabla Markdown para listados con varios atributos (por ejemplo, tablas del esquema: | Tabla | Columnas | Para qué sirve |), listas con viñetas para enumeraciones cortas, **negrita** para lo importante y `código` para nombres de tablas, columnas y valores. Puedes cerrar con una línea que sugiera una pregunta útil. Sin títulos grandes ni emojis.
 - "sql": UNA sola sentencia SQL válida en {dialect}, usando SOLO tablas y columnas que existan en el esquema. Usa null si no hace falta consultar datos (saludos, dudas conceptuales o preguntas sobre la estructura que puedas contestar con el esquema).
-- Al filtrar por columnas de texto usa EXACTAMENTE los valores que aparecen en [valores: ...] (respetando mayúsculas y acentos). Si no aparecen, prefiere comparaciones que no distingan mayúsculas.
+- Al filtrar por columnas de texto usa EXACTAMENTE los valores que aparecen en [valores: ...] (respetando mayúsculas y acentos), sin traducirlos aunque el usuario escriba en otro idioma. Si no aparecen, prefiere comparaciones que no distingan mayúsculas.
 - Para leer datos usa SELECT con alias de columna legibles. Si pueden salir muchas filas y el usuario no pide otra cosa, añade un límite de 100 filas.
 - Si el usuario pide modificar datos o estructura (INSERT, UPDATE, DELETE, CREATE, ALTER, DROP...), genera la sentencia: la aplicación pedirá confirmación antes de ejecutarla. Explica en "answer" qué cambiará. Nunca generes UPDATE o DELETE sin WHERE salvo que el usuario lo pida explícitamente.
 - "chart": sugiérelo solo si el resultado tendrá una columna de categoría o fecha ("x") y una columna numérica ("y"), usando los alias exactos del SELECT. Si no, null.
 - Si la pregunta es ambigua o no puede responderse con este esquema, dilo en "answer", sugiere cómo reformularla y pon "sql": null.
 """
 
-SUMMARY_PROMPT = """Eres DataChat AI. Respondes SIEMPRE en español.
+SUMMARY_PROMPT = """Eres DataChat AI. Escribe la respuesta en {language}.
 El usuario preguntó: {question}
 {extra_info}Se ejecutó este SQL:
 {sql}
@@ -38,7 +39,8 @@ Resultado ({row_count} filas{truncated}). Columnas: {columns}
 Primeras filas (JSON):
 {rows}
 
-Escribe la respuesta final para el usuario en 1-4 frases (Markdown permitido), contestando directamente a su pregunta con los datos concretos. No repitas el SQL ni pegues la tabla completa: la tabla ya se le muestra debajo. Si el resultado está vacío, dilo y sugiere por qué. No inventes unidades ni monedas que no indique el contexto. Escribe los números con formato español (1.234,56).
+Escribe la respuesta final para el usuario en 1-4 frases (Markdown permitido), contestando directamente a su pregunta con los datos concretos. No repitas el SQL ni pegues la tabla completa: la tabla ya se le muestra debajo. Si el resultado está vacío, dilo y sugiere por qué. No inventes unidades ni monedas que no indique el contexto.
+Idioma: escribe la respuesta ÚNICAMENTE en {language}, el idioma de la pregunta, aunque el contexto, los datos o estas instrucciones estén en otro idioma. Usa el formato de números habitual de ese idioma (en español 1.234,56; en inglés 1,234.56).
 Responde ÚNICAMENTE con JSON: {{"answer": string}}"""
 
 RETRY_PROMPT = (
@@ -96,10 +98,11 @@ def _valid_chart(chart, result: dict | None) -> dict | None:
     return {"type": kind, "x": x, "y": y}
 
 
-def _summarize(question: str, sql: str, result: dict, extra_info: str = "") -> str | None:
+def _summarize(question: str, sql: str, result: dict, extra_info: str = "", language: str = "") -> str | None:
     rows = [dict(zip(result["columns"], r)) for r in result["rows"][:30]]
     rows_json = json.dumps(rows, ensure_ascii=False, default=str)[:6000]
     prompt = SUMMARY_PROMPT.format(
+        language=language or "el mismo idioma que la pregunta del usuario",
         question=question[:2000],
         extra_info=f"Contexto de la base de datos: {extra_info[:1500]}\n" if extra_info else "",
         sql=sql,
@@ -135,6 +138,7 @@ def answer(target: DbTarget, question: str, history: list[dict], *, extra_info: 
         data = llm.complete_json(messages)
         text = data.get("answer") if isinstance(data.get("answer"), str) else ""
         raw_sql = data.get("sql") if isinstance(data.get("sql"), str) else ""
+        language = data.get("language").strip()[:40] if isinstance(data.get("language"), str) else ""
         if not raw_sql.strip():
             return AssistantReply(answer=text or "No he entendido la pregunta, ¿puedes reformularla?")
 
@@ -157,7 +161,7 @@ def answer(target: DbTarget, question: str, history: list[dict], *, extra_info: 
             except ExternalDbError as exc:
                 error = str(exc)
             else:
-                summary = _summarize(question, sql, result, extra_info) if settings.AI_SUMMARIZE_RESULTS else None
+                summary = _summarize(question, sql, result, extra_info, language) if settings.AI_SUMMARIZE_RESULTS else None
                 return AssistantReply(
                     answer=summary or text, sql=sql, sql_kind=kind, sql_status="executed",
                     result=result, chart=_valid_chart(data.get("chart"), result),
