@@ -220,8 +220,12 @@ export class ChatComponent implements OnInit {
   }
 
   autosize(el: HTMLTextAreaElement) {
+    const MAX = 200;
     el.style.height = 'auto';
-    el.style.height = Math.min(el.scrollHeight, 200) + 'px';
+    // scrollHeight no incluye el borde; con box-sizing: border-box hay que sumarlo o sale la barra.
+    const full = el.scrollHeight + el.offsetHeight - el.clientHeight;
+    el.style.height = Math.min(full, MAX) + 'px';
+    el.style.overflowY = full > MAX ? 'auto' : 'hidden';
   }
 
   useSuggestion(text: string) {
@@ -239,7 +243,10 @@ export class ChatComponent implements OnInit {
     if (!content || this.sending() || this.current() === null) return;
     this.draft = '';
     const el = this.inputEl()?.nativeElement;
-    if (el) this.autosize(el);
+    if (el) {
+      el.value = '';
+      this.autosize(el);
+    }
 
     const history = this.messages();
     this.messages.update((m) => [...m, { role: 'user', content }]);

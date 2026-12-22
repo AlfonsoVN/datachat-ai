@@ -144,7 +144,7 @@
 /* --- Composer -------------------------------------------------------------------- */
 .composer { display: flex; align-items: flex-end; gap: 10px; max-width: 920px; width: 100%; margin: 0 auto; padding: 12px 24px 22px; }
 .composer textarea {
-  flex: 1; resize: none; min-height: 50px; max-height: 200px; padding: 14px 16px; border-radius: 14px; line-height: 1.45;
+  flex: 1; resize: none; min-height: 50px; max-height: 200px; overflow-y: hidden; padding: 14px 16px; border-radius: 14px; line-height: 1.45;
   background: var(--surface-1); color: var(--text); border: 1px solid var(--border);
 }
 .composer textarea:focus { border-color: var(--accent); }

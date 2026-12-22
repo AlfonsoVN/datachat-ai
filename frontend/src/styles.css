@@ -104,3 +104,20 @@ textarea { resize: vertical; min-height: 80px; }
 
 .empty-state { text-align: center; padding: 56px 24px; color: var(--ink-muted); }
 .empty-state h3 { color: var(--ink); margin: 14px 0 6px; }
+
+/* --- Barras de desplazamiento finas, sin flechas ------------------------------- */
+:root { --scroll-thumb: rgba(35, 35, 58, .22); --scroll-thumb-hover: rgba(35, 35, 58, .38); }
+.chat-layout { --scroll-thumb: rgba(255, 255, 255, .14); --scroll-thumb-hover: rgba(255, 255, 255, .26); color-scheme: dark; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); background-clip: padding-box; }
+
+/* Firefox (y navegadores sin ::-webkit-scrollbar) */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+}
