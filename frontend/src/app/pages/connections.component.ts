@@ -196,13 +196,13 @@ export class ConnectionsComponent implements OnInit {
     .form { padding: 28px; display: flex; flex-direction: column; gap: 18px; }
     .types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
     .type { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: 12px; border: 1.5px solid var(--line);
-            background: #fff; cursor: pointer; font: 500 14px 'Roboto', sans-serif; color: var(--ink-soft); }
-    .type.active { border-color: var(--accent); background: #f1f0ff; color: var(--accent-strong); }
+            background: var(--card); cursor: pointer; font: 500 14px 'Roboto', sans-serif; color: var(--ink-soft); }
+    .type.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-strong); }
     .row { display: flex; gap: 14px; }
     .grow { flex: 1; }
     .port { width: 130px; }
     .tip { display: flex; gap: 8px; align-items: center; margin: -4px 0 0; color: var(--ink-muted); font-size: 13px; }
-    .ok-msg { display: flex; gap: 8px; align-items: center; margin: 0; padding: 10px 12px; border-radius: 10px; background: #e3f6ec; color: #1f7a4f; }
+    .ok-msg { display: flex; gap: 8px; align-items: center; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--ok-bg); color: var(--ok-ink); }
     .form-error { display: flex; gap: 8px; align-items: flex-start; }
     .footer { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     .spacer { flex: 1; }

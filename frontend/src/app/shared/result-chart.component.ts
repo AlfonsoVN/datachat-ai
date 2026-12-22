@@ -1,12 +1,12 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, input, viewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, effect, inject, input, viewChild } from '@angular/core';
 import Chart from 'chart.js/auto';
 import { ChartSpec, QueryResult } from '../core/models';
+import { ThemeService } from '../core/theme.service';
 
-// Paleta categórica validada (CVD + contraste) sobre la superficie oscura del chat.
+// Paleta categórica validada (CVD + contraste) en modo día y noche.
 const SERIES = ['#9887ef', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#338ced'];
-const SURFACE = '#26263a';
-const TEXT = '#c9c9dc';
-const GRID = 'rgba(255,255,255,0.07)';
+/** Colores del tema activo (variables CSS de styles.css). */
+const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 @Component({
   selector: 'app-result-chart',
@@ -20,8 +20,27 @@ export class ResultChartComponent implements AfterViewInit, OnDestroy {
   spec = input.required<ChartSpec>();
   private canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private chart?: Chart;
+  private theme = inject(ThemeService);
+  private ready = false;
+
+  constructor() {
+    // Al cambiar de modo día/noche se vuelve a dibujar con los colores nuevos.
+    effect(() => {
+      this.theme.theme();
+      if (this.ready) this.draw();
+    });
+  }
 
   ngAfterViewInit(): void {
+    this.ready = true;
+    this.draw();
+  }
+
+  private draw(): void {
+    this.chart?.destroy();
+    const SURFACE = css('--surface-2');
+    const TEXT = css('--chart-text');
+    const GRID = css('--chart-grid');
     const { columns, rows } = this.result();
     const spec = this.spec();
     const xi = columns.indexOf(spec.x);

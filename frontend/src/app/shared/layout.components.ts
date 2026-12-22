@@ -5,6 +5,7 @@ import { AuthService } from '../core/auth.service';
 import { ConfigService } from '../core/config.service';
 import { apiError } from '../core/models';
 import { UiService } from '../core/services';
+import { ThemeService } from '../core/theme.service';
 import { IconComponent } from './icon.component';
 
 // --- Toasts --------------------------------------------------------------------
@@ -81,7 +82,7 @@ export class ToastsComponent {
     .close { position: absolute; top: 14px; right: 14px; }
     .tabs { display: flex; gap: 6px; margin-bottom: 22px; background: var(--light-2); padding: 5px; border-radius: 12px; }
     .tabs button { flex: 1; border: 0; background: transparent; padding: 10px; border-radius: 9px; font-weight: 600; color: var(--ink-soft); cursor: pointer; }
-    .tabs button.active { background: #fff; color: var(--ink); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+    .tabs button.active { background: var(--card); color: var(--ink); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
     form { display: flex; flex-direction: column; gap: 14px; }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .hint { margin: -6px 0 0; font-size: 12.5px; color: var(--ink-muted); }
@@ -143,7 +144,6 @@ export class AuthModalComponent {
   template: `
     <nav class="navbar">
       <a routerLink="/" class="brand"><img src="fav.png" alt="" /><span>DataChat <b>AI</b></span></a>
-      <button class="icon-btn burger" (click)="open.set(!open())" aria-label="Menú"><app-icon name="menu" /></button>
       <div class="links" [class.open]="open()" (click)="open.set(false)">
         <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Inicio</a>
         <a routerLink="/chat" routerLinkActive="active">Chat</a>
@@ -166,6 +166,13 @@ export class AuthModalComponent {
           }
         </div>
       </div>
+      <button class="icon-btn theme" (click)="theme.toggle()" [class.dark]="theme.theme() === 'dark'"
+              [attr.aria-label]="theme.theme() === 'dark' ? 'Cambiar a modo día' : 'Cambiar a modo noche'"
+              [title]="theme.theme() === 'dark' ? 'Modo día' : 'Modo noche'">
+        <span class="sun"><app-icon name="sun" [size]="18" /></span>
+        <span class="moon"><app-icon name="moon" [size]="17" /></span>
+      </button>
+      <button class="icon-btn burger" (click)="open.set(!open())" aria-label="Menú"><app-icon name="menu" /></button>
     </nav>
   `,
   styles: `
@@ -180,10 +187,20 @@ export class AuthModalComponent {
     .links > a.active { color: #fff; background: rgba(138, 131, 244, .22); }
     .right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
     .user { display: flex; align-items: center; gap: 6px; color: #c5c5d8; font-size: 14px; margin-right: 4px; }
-    .burger { display: none; margin-left: auto; color: #fff; }
+    .burger { display: none; color: #fff; }
+    .theme { position: relative; flex-shrink: 0; width: 38px; height: 38px; color: #f6c445; border: 1px solid rgba(255,255,255,.14); border-radius: 11px; overflow: hidden; }
+    .theme:hover { background: rgba(255,255,255,.08); }
+    .theme:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .theme span { position: absolute; inset: 0; display: grid; place-items: center; transition: transform .35s ease, opacity .25s; }
+    .theme .moon { color: #c9c4ff; transform: translateY(120%) rotate(-40deg); opacity: 0; }
+    .theme.dark .sun { transform: translateY(-120%) rotate(40deg); opacity: 0; }
+    .theme.dark .moon { transform: none; opacity: 1; }
+    @media (prefers-reduced-motion: reduce) { .theme span { transition: none; } }
     .demo-pill { font-size: 12.5px; padding: 4px 10px; border-radius: 999px; background: rgba(240, 164, 58, .15); color: var(--warning); }
     @media (max-width: 860px) {
       .burger { display: inline-flex; }
+      .theme { margin-left: auto; }
+      .navbar { gap: 10px; }
       .links { display: none; position: absolute; top: var(--nav-h); left: 0; right: 0; flex-direction: column; align-items: stretch;
                background: #1b1b2c; padding: 12px; border-bottom: 1px solid rgba(255,255,255,.08); }
       .links.open { display: flex; }
@@ -195,6 +212,7 @@ export class NavbarComponent {
   auth = inject(AuthService);
   config = inject(ConfigService);
   ui = inject(UiService);
+  theme = inject(ThemeService);
   open = signal(false);
 
   constructor() {

@@ -5,6 +5,14 @@
   <title>DataChat AI</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Aplica el modo día/noche antes de pintar nada (sin parpadeo). Ver ThemeService. -->
+  <script>
+    try {
+      var t = localStorage.getItem('theme');
+      if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  </script>
   <meta name="description" content="Habla con tus bases de datos en lenguaje natural.">
   <link rel="icon" type="image/png" href="fav.png">
 </head>

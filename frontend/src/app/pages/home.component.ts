@@ -107,7 +107,7 @@ import { IconComponent } from '../shared/icon.component';
     .num { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--gradient); color: #fff; font-weight: 700; }
     .feature { font: inherit; color: inherit; cursor: pointer; transition: transform .2s, box-shadow .2s; }
     .feature:hover { transform: translateY(-6px); box-shadow: 0 18px 40px rgba(110, 90, 200, .18); }
-    .ic { display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: #efedff; color: var(--accent-strong); }
+    .ic { display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: var(--accent-soft); color: var(--accent-strong); }
     .cta { text-align: center; padding: 44px 24px; }
     .cta p { color: var(--ink-soft); font-size: 17px; }
     @media (max-width: 860px) {

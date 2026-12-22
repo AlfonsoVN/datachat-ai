@@ -154,12 +154,12 @@ interface UserForm {
     .stat strong { font: 600 26px 'Poppins', sans-serif; }
     .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
     .tabs button { border: 0; background: transparent; padding: 10px 16px; border-radius: 10px; font: 600 14.5px 'Roboto'; color: var(--ink-muted); cursor: pointer; }
-    .tabs button.active { background: #fff; color: var(--ink); box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+    .tabs button.active { background: var(--card); color: var(--ink); box-shadow: 0 2px 10px rgba(0,0,0,.06); }
     .panel { padding: 18px; }
     .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
     .filters { display: flex; gap: 6px; }
-    .chip { border: 1px solid var(--line); background: #fff; padding: 6px 12px; border-radius: 999px; cursor: pointer; font: 13px 'Roboto'; color: var(--ink-soft); }
-    .chip.active { background: #efedff; border-color: var(--accent); color: var(--accent-strong); }
+    .chip { border: 1px solid var(--line); background: var(--card); padding: 6px 12px; border-radius: 999px; cursor: pointer; font: 13px 'Roboto'; color: var(--ink-soft); }
+    .chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); }
     .search { max-width: 320px; padding: 8px 12px; }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
