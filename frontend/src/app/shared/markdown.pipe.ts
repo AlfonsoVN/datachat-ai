@@ -21,16 +21,17 @@ function cells(line: string): string[] {
 
 function table(lines: string[]): string {
   const align = cells(lines[1]).map((c) => (c.endsWith(':') ? (c.startsWith(':') ? 'c' : 'r') : ''));
-  const head = cells(lines[0])
-    .map((c, i) => `<th${align[i] ? ` class="${align[i]}"` : ''}>${inline(c)}</th>`)
-    .join('');
+  const titles = cells(lines[0]);
+  const head = titles.map((c, i) => `<th${align[i] ? ` class="${align[i]}"` : ''}>${inline(c)}</th>`).join('');
   const body = lines
     .slice(2)
     .map((l) => {
       const row = cells(l)
         .map((c, i) => {
           const a = align[i] || (NUMERIC.test(c) ? 'r' : '');
-          return `<td${a ? ` class="${a}"` : ''}>${inline(c)}</td>`;
+          // Etiqueta con el título de la columna: solo se ve en móvil, donde cada fila es una ficha.
+          const label = titles[i] ? `<span class="md-l">${inline(titles[i])}</span>` : '';
+          return `<td${a ? ` class="${a}"` : ''}>${label}${inline(c)}</td>`;
         })
         .join('');
       return `<tr>${row}</tr>`;

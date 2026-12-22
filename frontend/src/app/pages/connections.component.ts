@@ -64,14 +64,15 @@ import { IconComponent } from '../shared/icon.component';
     </div>
   `,
   styles: `
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 18px; }
+    .grid > * { min-width: 0; }
     .conn { padding: 20px; display: flex; flex-direction: column; }
     .top { display: flex; justify-content: space-between; align-items: center; }
     .actions { display: flex; gap: 2px; color: var(--ink-muted); }
     h3 { margin: 12px 0 4px; font-size: 18px; word-break: break-word; }
     .meta { margin: 2px 0; color: var(--ink-soft); font-size: 14px; word-break: break-all; font-family: 'JetBrains Mono', monospace; }
     .meta.small { font-family: inherit; color: var(--ink-muted); font-size: 13px; margin-top: 6px; }
-    .bottom { display: flex; gap: 8px; margin-top: 16px; }
+    .bottom { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
   `,
 })
 export class ConnectionsComponent implements OnInit {
@@ -206,7 +207,11 @@ export class ConnectionsComponent implements OnInit {
     .form-error { display: flex; gap: 8px; align-items: flex-start; }
     .footer { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     .spacer { flex: 1; }
-    @media (max-width: 600px) { .row { flex-direction: column; } .port { width: auto; } .types { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) {
+      .form { padding: 20px 16px; }
+      .row { flex-direction: column; } .port { width: auto; } .types { grid-template-columns: 1fr; }
+      .footer .btn { flex: 1; justify-content: center; } .spacer { display: none; }
+    }
   `,
 })
 export class ConnectionFormComponent implements OnInit {

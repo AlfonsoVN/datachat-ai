@@ -166,6 +166,21 @@ textarea { resize: vertical; min-height: 80px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .empty-state { text-align: center; padding: 56px 24px; color: var(--ink-muted); }
+
+/* --- Móvil ------------------------------------------------------------------------ */
+@media (max-width: 600px) {
+  .page { padding: calc(var(--nav-h) + 22px) 16px 36px; }
+  .page-header { margin-bottom: 18px; }
+  .page-header h1 { font-size: 25px; }
+  .modal { padding: 22px 18px; }
+}
+/* iOS amplía la página al tocar un campo con letra de menos de 16 px. */
+@media (max-width: 860px), (pointer: coarse) {
+  input, select, textarea { font-size: 16px; }
+}
+@media (pointer: coarse) {
+  .icon-btn { min-width: 40px; min-height: 40px; }
+}
 .empty-state h3 { color: var(--ink); margin: 14px 0 6px; }
 
 /* --- Barras de desplazamiento finas, sin flechas ------------------------------- */

@@ -177,7 +177,17 @@ interface UserForm {
     .check { flex-direction: row; align-items: center; gap: 8px; }
     .check input { width: auto; }
     .footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
-    @media (max-width: 1000px) { .stats { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 1000px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 600px) {
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 20px; }
+      .stat { padding: 14px; }
+      .stat strong { font-size: 22px; }
+      .tabs button { flex: 1; padding: 10px 8px; font-size: 14px; }
+      .panel { padding: 14px 12px; }
+      .filters { flex-wrap: wrap; }
+      .search { max-width: none; }
+      .row { grid-template-columns: 1fr; }
+    }
   `,
 })
 export class AdminComponent implements OnInit {

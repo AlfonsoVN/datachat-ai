@@ -76,12 +76,12 @@
   <main class="main">
     <header class="chat-header">
       <button class="icon-btn burger" (click)="sidebarOpen.set(!sidebarOpen())" aria-label="Menú"><app-icon name="menu" /></button>
-      <app-icon name="database" />
-      <strong>{{ currentName() }}</strong>
+      <app-icon class="db-icon" name="database" />
+      <strong class="conn-name" [title]="currentName()">{{ currentName() }}</strong>
       @if (isUploadSource() && upload(); as u) {
-        <span class="badge-dark" [class.out]="u.questions_left <= 0">{{ u.questions_left }}/{{ u.max_questions }} preguntas hoy · solo lectura</span>
+        <span class="badge-dark" [class.out]="u.questions_left <= 0">{{ u.questions_left }}/{{ u.max_questions }} preguntas hoy<span class="wide-only"> · solo lectura</span></span>
       } @else if (isDemo()) {
-        <span class="badge-dark">Demo · solo lectura</span>
+        <span class="badge-dark"><span class="wide-only">Demo · </span>solo lectura</span>
       }
     </header>
 
@@ -239,7 +239,7 @@
     }
     <form class="composer" (ngSubmit)="send()">
       <textarea #input name="draft" [(ngModel)]="draft" rows="1"
-                [placeholder]="needsUpload() ? 'Sube un fichero para empezar…' : outOfQuestions() ? 'No te quedan preguntas hoy con ficheros propios' : 'Pregunta algo sobre tus datos…  (Mayús+Intro para salto de línea)'"
+                [placeholder]="needsUpload() ? 'Sube un fichero para empezar…' : outOfQuestions() ? 'Sin preguntas por hoy' : (touch ? 'Pregunta algo sobre tus datos…' : 'Pregunta algo sobre tus datos…  (Mayús+Intro para salto de línea)')"
                 (keydown)="onKeydown($event)" (input)="autosize(input)" [disabled]="current() === null || needsUpload() || outOfQuestions()"></textarea>
       <button class="send" type="submit" [disabled]="!draft.trim() || sending()" aria-label="Enviar"><app-icon name="send" /></button>
     </form>

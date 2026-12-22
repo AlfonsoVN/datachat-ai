@@ -71,6 +71,8 @@ export class ChatComponent implements OnInit {
   uploading = signal(false);
   dragOver = signal(false);
   readonly uploadAccept = UPLOAD_ACCEPT;
+  /** Pantalla táctil: sin teclado físico, el atajo Mayús+Intro no aplica. */
+  readonly touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
   isUploadSource = computed(() => this.isDemo() && this.demoSource() === UPLOAD);
   needsUpload = computed(() => this.isUploadSource() && !this.upload());
   outOfQuestions = computed(() => this.isUploadSource() && (this.upload()?.questions_left ?? 1) <= 0);
@@ -212,7 +214,7 @@ export class ChatComponent implements OnInit {
         error: (e) => this.uploadGone(e?.status === 404 ? apiError(e) : null),
       });
     }
-    this.scrollDown();
+    if (this.messages().length) this.scrollDown();
   }
 
   // --- Demo: fichero del usuario -------------------------------------------
@@ -527,8 +529,10 @@ export class ChatComponent implements OnInit {
       fallback();
       return;
     }
+    const clean = el.cloneNode(true) as HTMLElement;
+    clean.querySelectorAll('.md-l').forEach((n) => n.remove()); // etiquetas de las fichas en móvil
     const item = new ClipboardItem({
-      'text/html': new Blob([el.innerHTML], { type: 'text/html' }),
+      'text/html': new Blob([clean.innerHTML], { type: 'text/html' }),
       'text/plain': new Blob([plain], { type: 'text/plain' }),
     });
     navigator.clipboard.write([item]).then(done, fallback);
