@@ -138,6 +138,7 @@ FIELD_ENCRYPTION_KEY = config("FIELD_ENCRYPTION_KEY", default="")
 # --- IA (Groq, gratuito) -----------------------------------------------------
 
 GROQ_API_KEY = config("GROQ_API_KEY", default="")
+GROQ_FALLBACK_API_KEY = config("GROQ_FALLBACK_API_KEY", default="")  # de reserva, si Groq rechaza la principal
 GROQ_MODEL = config("GROQ_MODEL", default="openai/gpt-oss-120b")
 GROQ_FALLBACK_MODEL = config("GROQ_FALLBACK_MODEL", default="qwen/qwen3.8-27b")
 AI_SUMMARIZE_RESULTS = config("AI_SUMMARIZE_RESULTS", default=True, cast=bool)

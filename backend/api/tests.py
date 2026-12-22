@@ -297,3 +297,58 @@ class DemoUploadTests(TestCase):
 
 def tearDownModule():
     shutil.rmtree(TMP, ignore_errors=True)
+
+
+class LlmKeyFallbackTests(TestCase):
+    """Si Groq rechaza la clave principal, se usa la de reserva sin que el usuario lo note."""
+
+    def setUp(self):
+        from . import llm
+        self.llm = llm
+        llm._rejected_keys.clear()
+        self.calls = []
+
+    def _fake_client(self, bad_keys=(), rate_limited=False):
+        import groq
+        import httpx
+
+        def error(cls, code):
+            return cls("x", response=httpx.Response(code, request=httpx.Request("POST", "https://api.groq.com")), body=None)
+
+        def factory(key):
+            def create(**kwargs):
+                self.calls.append((key, kwargs["model"]))
+                if key in bad_keys:
+                    raise error(groq.AuthenticationError, 401)
+                if rate_limited:
+                    raise error(groq.RateLimitError, 429)
+                return mock.Mock(choices=[mock.Mock(message=mock.Mock(content='{"answer": "ok"}'))])
+            return mock.Mock(chat=mock.Mock(completions=mock.Mock(create=create)))
+        return factory
+
+    @override_settings(GROQ_API_KEY="gsk_main", GROQ_FALLBACK_API_KEY="gsk_spare")
+    def test_rejected_key_switches_to_spare_and_is_remembered(self):
+        with mock.patch.object(self.llm, "_client", self._fake_client(bad_keys={"gsk_main"})):
+            self.assertEqual(self.llm.complete_json([]), {"answer": "ok"})
+            self.assertEqual([k for k, _ in self.calls], ["gsk_main", "gsk_spare"])
+            self.calls.clear()
+            self.llm.complete_json([])
+            self.assertEqual([k for k, _ in self.calls], ["gsk_spare"])  # la rechazada ya no se prueba
+
+    @override_settings(GROQ_API_KEY="gsk_main", GROQ_FALLBACK_API_KEY="gsk_spare")
+    def test_all_keys_rejected(self):
+        with mock.patch.object(self.llm, "_client", self._fake_client(bad_keys={"gsk_main", "gsk_spare"})):
+            with self.assertRaisesMessage(self.llm.LlmUnavailable, "no es válida"):
+                self.llm.complete_json([])
+
+    @override_settings(GROQ_API_KEY="gsk_main", GROQ_FALLBACK_API_KEY="gsk_spare")
+    def test_rate_limit_does_not_switch_key(self):
+        with mock.patch.object(self.llm, "_client", self._fake_client(rate_limited=True)):
+            with self.assertRaisesMessage(self.llm.LlmUnavailable, "límite"):
+                self.llm.complete_json([])
+        self.assertEqual({k for k, _ in self.calls}, {"gsk_main"})  # el límite es de la cuenta: otra clave no ayuda
+
+    @override_settings(GROQ_API_KEY="", GROQ_FALLBACK_API_KEY="")
+    def test_no_key(self):
+        with self.assertRaisesMessage(self.llm.LlmUnavailable, "Falta GROQ_API_KEY"):
+            self.llm.complete_json([])

@@ -1,0 +1,50 @@
+# Comprobación diaria de la demo pública: hace una pregunta real a la IA y
+# comprueba que genera y ejecuta el SQL. Si falla (clave de Groq revocada,
+# modelo retirado, límite agotado, demo caída...), el workflow sale en rojo y
+# GitHub avisa por correo.
+# Coste: una pregunta al día (2-3 llamadas a Groq). Los minutos de Actions son
+# gratis en repositorios públicos.
+name: Comprobación diaria de la demo
+
+on:
+  schedule:
+    - cron: "0 7 * * *"   # 07:00 UTC (08:00 en España en invierno, 09:00 en verano)
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Preguntar a la demo
+        env:
+          URL: https://datachat-ai-demo.onrender.com
+        run: |
+          # Despertar la demo si estaba dormida (Render, plan gratuito).
+          for i in 1 2 3; do curl -fsS --max-time 90 "$URL/api/health/" && break; sleep 20; done
+
+          for i in 1 2 3; do
+            code=$(curl -sS --max-time 120 -o reply.json -w "%{http_code}" -X POST "$URL/api/demo/ask/" \
+              -H "Content-Type: application/json" \
+              -d '{"content": "¿Cuántos clientes hay?", "dataset": "tienda", "history": []}' || echo 000)
+            status=$(jq -r '.sql_status // empty' reply.json 2>/dev/null || true)
+            if [ "$code" = "200" ] && [ "$status" = "executed" ]; then
+              echo "✅ La IA responde: $(jq -r '.content' reply.json | head -c 300)"
+              echo "### ✅ La demo y la IA funcionan" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Intento $i: HTTP $code, sql_status=$status"
+            sleep 30
+          done
+
+          detail=$(jq -r '.detail // .error // empty' reply.json 2>/dev/null || true)
+          echo "::error::La demo no responde bien (HTTP $code). ${detail}"
+          {
+            echo "### ❌ La demo no responde bien"
+            echo "HTTP $code. ${detail}"
+            echo
+            echo "Si dice que la clave no es válida: crea una nueva en https://console.groq.com/keys y cámbiala en Render → Environment → GROQ_API_KEY."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1

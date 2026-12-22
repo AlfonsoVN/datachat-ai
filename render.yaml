@@ -10,6 +10,8 @@ services:
     envVars:
       - key: GROQ_API_KEY
         sync: false          # se pide al crear el servicio
+      - key: GROQ_FALLBACK_API_KEY
+        sync: false          # opcional: clave de reserva si Groq rechaza la principal
       - key: SECRET_KEY
         generateValue: true
       - key: DEMO_ONLY
