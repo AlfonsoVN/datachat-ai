@@ -8,7 +8,7 @@ name: Comprobación de la demo
 
 on:
   schedule:
-    - cron: "0 7 */5 * *"   # días 1, 6, 11, 16, 21, 26 (y 31) de cada mes, 07:00 UTC (08:00/09:00 en España)
+    - cron: "0 7 1-31/5 * *"   # días 1, 6, 11, 16, 21, 26 (y 31) de cada mes, 07:00 UTC (08:00/09:00 en España)
   workflow_dispatch:
 
 permissions: {}
